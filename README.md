@@ -32,5 +32,22 @@ Needs Python 3, `mpv`, `ffmpeg`. The full setup (MiniDSP, the phone server) is i
 [control-panel/README.md](control-panel/README.md). The test it is written for is described in
 [EXAMPLE_SYSTEM_D.md](EXAMPLE_SYSTEM_D.md).
 
+## Test definitions (phase 1)
+
+A test is described in **one file**: the loudspeaker's design settings, what the MiniDSP sets over USB and what
+the operator changes by hand, the tracks, the questions, and each part with its hidden conditions and sample
+orders. The worked example is [examples/system-d/test.json](examples/system-d/test.json).
+
+```
+python3 -m kit check examples/system-d/test.json              # plain-language list of anything wrong, or a summary
+python3 -m kit build examples/system-d/test.json -o plan.json  # the expanded plan the kit runs from
+python3 -m unittest discover -s tests -t .                    # 40 tests
+```
+
+Leave out a part's `"orders"` and the kit makes balanced ones (a Williams design, or rotations when a condition
+repeats). The tests in `tests/test_system_d.py` prove that the example file describes exactly the test the server,
+form and panel run today. With `LISTENING_RESULTS_DIR` set to the private results, they also decode every recorded answer
+to the same hidden condition the server did. The server, form and panel do not read the file yet (phases 2–4).
+
 Not in this repository: music (bring your own files), listeners' answers, and the spoken cue recordings
 (`control-panel/cues/*.wav`; the panel runs without them).

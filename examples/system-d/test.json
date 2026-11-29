@@ -1,0 +1,115 @@
+// System D listening test (34870 Electroacoustics, Group 10, IEC listening room, Nov 2026).
+// The worked example of a test definition: everything the kit needs to know about one test.
+// Check it:   python3 -m kit check examples/system-d/test.json
+// Expand it:  python3 -m kit build examples/system-d/test.json
+// Lines starting with // are comments.
+{
+  "kit": 1,
+  "test": {
+    "title": "System D listening test",
+    "course": "34870 Electroacoustics",
+    "group": "Group 10",
+    "loudspeaker": "System D: DALI Spektor 2 mid/tweeter + Scan-Speak 26W/8534G00 woofer in an 88 L vented box, MiniDSP crossover at 325 Hz",
+    "room": "IEC listening room"
+  },
+
+  // What the MiniDSP 2x4 HD can set over USB. Gains in dB; "range" limits the tune-by-ear page.
+  "outputs": {
+    "woofer": { "label": "Out 1 · woofer", "minidsp_output": 0, "range": [-18, 0] },
+    "midtw":  { "label": "Out 2 · mid + tweeter", "minidsp_output": 1, "range": [-6, 0] }
+  },
+  // Things the operator changes by hand (the kit tells them what to set and waits for "Set done").
+  "by_hand": {
+    "Rp":   { "label": "Rp (tweeter series resistor)" },
+    "vent": { "label": "Vent" }
+  },
+  // The loudspeaker as designed. Every condition below is the design plus its own changes.
+  "design": {
+    "gains":   { "woofer": -5.8, "midtw": 0 },
+    "by_hand": { "Rp": "8.2 Ω", "vent": "one open (160 mm), the other plugged" }
+  },
+
+  "sessions": {
+    "seats": [
+      { "id": "L", "label": "Left" },
+      { "id": "M", "label": "Middle", "note": "reference seat, on axis, at the marked chair" },
+      { "id": "R", "label": "Right" }
+    ],
+    "rating_seconds": 40,
+    "gap_seconds": 2,
+    "solo": true
+  },
+
+  "tracks": [
+    { "id": "track1", "name": "Track 1", "about": "Alison Krauss · female vocal",
+      "title": "Alison Krauss & Union Station – When You Say Nothing At All",
+      "spotify": "spotify:track:6HveTIMynTMzTc5L0TcS20", "start": 11, "length": 70 },
+    { "id": "track2", "name": "Track 2", "about": "Sade · vocal + bass line",
+      "title": "Sade – Smooth Operator (single version)",
+      "spotify": "spotify:track:1Hv1VTm8zeOeybub15mA2R", "start": 0, "length": 70 },
+    { "id": "track3", "name": "Track 3", "about": "The Prodigy · bass, electronic",
+      "title": "The Prodigy – Breathe",
+      "spotify": "spotify:track:0Ja4hLKiUSw01E01pJ1yGr", "start": 0, "length": 49 },
+    { "id": "track4", "name": "Track 4", "about": "Pink Floyd · full band",
+      "title": "Pink Floyd – Shine On You Crazy Diamond (Pts. 1-5)",
+      "spotify": "spotify:track:6pnwfWyaWjQiHCKTiZLItr", "start": 264, "length": 56 }
+  ],
+
+  // Asked once per listener, before Part A (ids from the question library, see kit/questions.py).
+  "listener_questions": ["hearing", "experience", "group_member"],
+
+  "parts": [
+    { "id": "A", "kind": "rate", "title": "Part A",
+      "intro": "Rate the loudspeaker as it is.",
+      "tracks": ["track1", "track2", "track3", "track4"],
+      "questions": ["bass_amount", "bass_quality", "natural", "treble_amount", "treble_smooth", "clarity", "overall"],
+      "note": true,
+      "solo": "optional" },
+
+    { "id": "B", "kind": "blind", "title": "Part B · woofer level",
+      "intro": "You will hear four samples. Each one is track 2, then track 3. Judge each one on its own.",
+      "play": ["track2", "track3"],
+      "questions": ["bass_amount", "overall"],
+      "comment": true,
+      "conditions": {
+        "L": { "label": "bass −5.8 dB", "gains": { "woofer": -11.6 },
+               "history": [ { "until": "2026-11-26", "gains": { "woofer": -7.8 } } ] },
+        "D": { "label": "the design" },
+        "H": { "label": "bass +5.8 dB", "gains": { "woofer": 0 },
+               "history": [ { "until": "2026-11-26", "gains": { "woofer": -3.8 } } ] }
+      },
+      "samples": ["D", "D", "L", "H"],
+      "orders": ["DLDH", "HDLD", "DHLD", "LDHD", "DHDL", "DLHD"],
+      "final": "best" },
+
+    { "id": "C", "kind": "blind", "title": "Part C · tweeter level",
+      "intro": "Two samples, X and Y. Each one is track 4, then track 2.",
+      "play": ["track4", "track2"],
+      "questions": ["treble_amount", "treble_smooth", "overall"],
+      "sample_ids": ["X", "Y"],
+      "conditions": {
+        "R8": { "label": "Rp 8.2 Ω (the design)" },
+        "R3": { "label": "Rp 3.3 Ω", "by_hand": { "Rp": "3.3 Ω" } }
+      },
+      "samples": ["R8", "R3"],
+      "orders": [["R8", "R3"], ["R3", "R8"], ["R8", "R3"], ["R3", "R8"], ["R8", "R3"], ["R3", "R8"]],
+      "final": "preference",
+      "optional": true,
+      "solo": false },
+
+    // Not on the questionnaire yet: the operator panel can run it, but nobody rates it.
+    { "id": "D", "kind": "blind", "title": "Part D · vent",
+      "play": ["track3"],
+      "questions": [],
+      "conditions": {
+        "open":    { "label": "vent open (the design)" },
+        "plugged": { "label": "both vents plugged", "by_hand": { "vent": "both plugged" } }
+      },
+      "samples": ["open", "plugged"],
+      "orders": [["open", "plugged"], ["plugged", "open"], ["open", "plugged"], ["plugged", "open"], ["open", "plugged"], ["plugged", "open"]],
+      "enabled": false,
+      "solo": false }
+  ],
+
+  "closing_questions": ["last_change"]
+}

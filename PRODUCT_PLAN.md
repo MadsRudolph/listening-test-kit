@@ -58,7 +58,7 @@ domain. It is spread over about 4,900 lines in the panel, the server, the form a
 | # | Phase | Result | Done when |
 |---|---|---|---|
 | 0 | **Freeze** | tag the current version `v0-group10`; it keeps working for any more sessions of ours | tag pushed |
-| 1 | **Test format** | schema + validator + `tests/system-d.json` (our test) | the engine produces **exactly** our current orders, and re-reading the 18-Nov and 26-Nov CSVs gives the same decoded results (regression tests) |
+| 1 ✅ | **Test format** (done 29-Nov: `kit/`, `examples/system-d/test.json`, 40 tests; all 97 recorded hidden conditions decode the same) | schema + validator + `tests/system-d.json` (our test) | the engine produces **exactly** our current orders, and re-reading the 18-Nov and 26-Nov CSVs gives the same decoded results (regression tests) |
 | 2 | **Server** | the Worker reads the definition: validation, orders, results page, CSV, solo, tune | all current server behaviour reproduced from `system-d.json`; second example test (e.g. a 2-condition crossover test) also works |
 | 3 | **Phone form** | the form and tune page are built from the definition | our form looks and behaves as now; the second example works without code changes |
 | 4 | **Control panel** | Steps, Tracks and Solo views built from the definition; USB vs by-hand conditions | rehearsal (`--test`) of both examples; a real run in the IEC room |
