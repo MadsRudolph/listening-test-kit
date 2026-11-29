@@ -153,10 +153,18 @@ def deploy(test_file, name, domain=None, dry_run=False, runner=run, log=print):
     if url and plan.get('server', '').rstrip('/') != url.rstrip('/'):
         log(f'\nThe test file\'s "server" is {plan.get("server") or "not set"}. Set it to\n  "server": "{url}"\n'
             'so the control panel and the QR code point at this deployment.')
-    log(f'\nPhone form:   {url}\nResults page: {url}/results?key=<the key in {os.path.relpath(paths(name)[1], ROOT)}>'
-        f'\nControl panel: python3 control-panel/control_panel.py --test-file {os.path.relpath(test_file, ROOT)} '
-        f'--admin-key {os.path.relpath(paths(name)[1], ROOT)}')
+    log(f'\nPhone form:   {url}\nResults page: {url}/results?key=<the key in {_rel(paths(name)[1])}>'
+        f'\nControl panel: python3 -m kit panel --test-file {_rel(test_file)} --admin-key {_rel(paths(name)[1])}')
     return dict(name=name, url=url, dry_run=False)
+
+
+def _rel(p):
+    """A path relative to the repo for printing; as it is when that is impossible (another drive on Windows)."""
+    try:
+        r = os.path.relpath(p, ROOT)
+        return str(p) if r.startswith('..') else r
+    except ValueError:
+        return str(p)
 
 
 def undeploy(name, runner=run, log=print):

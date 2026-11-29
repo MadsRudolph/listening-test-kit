@@ -42,6 +42,55 @@ def wait(what, check, seconds=30):
     raise SystemExit(f'FAILED: {what} (last: {last})')
 
 
+def mpv_probe(tmp):
+    """Talk to mpv directly, without the panel: start, connect to its IPC, one command, time the reply."""
+    import socket
+    ipc = rf'\\.\pipe\smoke-mpv-{os.getpid()}' if os.name == 'nt' else str(tmp / 'mpv.sock')
+    p = subprocess.Popen([shutil.which('mpv'), '--no-config', '--idle=yes', '--no-video', '--no-terminal', '--ao=null',
+                          '--force-window=no', f'--input-ipc-server={ipc}', f'--log-file={tmp / "mpv.log"}'],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    t0 = time.time()
+    try:
+        sys.path.insert(0, str(ROOT / 'control-panel'))
+        import control_panel as cp
+        for _ in range(200):
+            try:
+                conn = cp.WinPipeIpc(ipc) if os.name == 'nt' else cp.UnixIpc(ipc)
+                break
+            except OSError:
+                time.sleep(0.05)
+        else:
+            raise SystemExit('mpv probe: no IPC after 10 s')
+        print(f'mpv probe: connected after {time.time() - t0:.2f} s')
+        got = {}
+        import threading
+
+        def reader():
+            for line in conn.lines():
+                got.setdefault('first', (time.time(), line[:120]))
+                return
+        th = threading.Thread(target=reader, daemon=True)
+        th.start()
+        t1 = time.time()
+        conn.sendall(b'{"command": ["get_property", "mpv-version"], "request_id": 1}\n')
+        th.join(10)
+        if 'first' in got:
+            print(f'mpv probe: reply after {got["first"][0] - t1:.2f} s: {got["first"][1]!r}')
+        else:
+            print('mpv probe: NO reply in 10 s')
+        conn.close()
+    finally:
+        p.terminate()
+        try:
+            p.wait(5)
+        except subprocess.TimeoutExpired:
+            p.kill()
+        log = tmp / 'mpv.log'
+        if os.environ.get('CI') and log.exists():
+            print('--- mpv log (last 40 lines) ---')
+            print('\n'.join(log.read_text(encoding='utf-8', errors='replace').splitlines()[-40:]))
+
+
 def main():
     sys.path.insert(0, str(ROOT))
     from kit.setup_pc import find_tools_on_windows
@@ -50,6 +99,8 @@ def main():
         if not shutil.which(tool):
             raise SystemExit(f'FAILED: {tool} is not installed')
     tmp = Path(tempfile.mkdtemp())
+    if not os.environ.get('SKIP_MPV_PROBE'):
+        mpv_probe(tmp)
     lib = tmp / 'library' / 'Smoke' / 'Test'
     lib.mkdir(parents=True)
     subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=6',
