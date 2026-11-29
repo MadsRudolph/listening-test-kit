@@ -22,7 +22,9 @@ class TestServer(unittest.TestCase):
         a = kit.build(kit.load(ROOT / 'test.json'), ROOT)
         b = kit.build(kit.load(ROOT / 'examples/system-d/test.json'), ROOT / 'examples/system-d')
         fa, fb = (x['automation']['minidsp_2x4hd'].pop('filters') for x in (a, b))
+        ca, cb = a.pop('cues'), b.pop('cues')                                   # also relative to its own folder
         self.assertEqual(a, b)
+        self.assertEqual(ca, 'examples/system-d/' + cb)
         self.assertEqual({k: 'examples/system-d/' + v for k, v in fb.items()}, fa)
 
     def test_root_worker_config_for_the_deploy_button(self):
