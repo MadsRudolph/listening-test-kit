@@ -11,12 +11,12 @@
   const NUMBER = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
   const word = n => NUMBER[n] || String(n);
   const sampleName = sid => (/^sample\d+$/.test(sid) ? sid.slice(6) : sid);
-  const fmtNum = v => (v === 0 ? '0' : (v < 0 ? '−' : '') + String(Math.abs(v)));
+  const fmtNum = (v, plus) => (v === 0 ? '0' : (v < 0 ? '−' : plus ? '+' : '') + String(Math.abs(v)));
 
   /** "−11.6 dB", "8.2 Ω": a setting's value as the operator reads it. */
   function valueText(plan, k, v) {
     const st = plan.settings[k] || {};
-    return typeof v === 'number' ? `${fmtNum(v)}${st.unit ? ' ' + st.unit : ''}` : String(v);
+    return typeof v === 'number' ? `${fmtNum(v, st.unit === 'dB')}${st.unit ? ' ' + st.unit : ''}` : String(v);
   }
   const label = (plan, k) => (plan.settings[k] || {}).label || k;
   const outputs = plan => ((plan.automation || {}).minidsp_2x4hd || {}).outputs || {};
@@ -114,7 +114,10 @@
   }
   /** The full order table for the operator: one row per order row, one column per sample. */
   function orderTable(plan, S) {
-    const bs = blindParts(plan, S), rows = Math.max(1, ...bs.map(p => p.orders.length));
+    // As many rows as it takes for every part's pattern to repeat (least common multiple), so table row
+    // ((n - 1) mod rows) + 1 is right for every part even when the parts have different numbers of rows.
+    const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+    const bs = blindParts(plan, S), rows = bs.reduce((m, p) => (m * p.orders.length) / gcd(m, p.orders.length), 1);
     const head = bs.flatMap(p => p.sample_ids.map(sid => `${p.id}${/^sample/.test(sid) ? sampleName(sid) : ' ' + sid}`));
     const body = [];
     for (let r = 1; r <= rows; r++) body.push({ r, cells: bs.flatMap(p => p.orders[(r - 1) % p.orders.length]) });

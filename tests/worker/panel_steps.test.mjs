@@ -68,13 +68,25 @@ test('System D: header row, order table, quick-play buttons and solo names', () 
   assert.equal(P.itemNames(SYSD).B3, 'Part B · sample 3');
 });
 
+test('the panel order table is right for every session when parts have different row counts', () => {
+  const p = JSON.parse(JSON.stringify(XO));
+  const b = p.parts.find(x => x.id === 'B');
+  b.orders = [['LR4', 'BW2'], ['BW2', 'LR4'], ['LR4', 'LR4'], ['BW2', 'BW2']];   // 4 rows; Part C has 6
+  const t = P.orderTable(p, {});
+  assert.equal(t.rows, 12);
+  for (let n = 1; n <= 36; n++) {
+    const want = [...b.orders[(n - 1) % 4], ...p.parts.find(x => x.id === 'C').orders[(n - 1) % 6]];
+    assert.deepEqual(t.body[(n - 1) % t.rows].cells, want, `session ${n}`);
+  }
+});
+
 test('Crossover demo: everything by hand, no MiniDSP gains', () => {
   const st = P.steps(XO, 4, { minidsp_auto: true });
   assert.ok(st.every(x => x.dsp === null));
   const b = st.filter(x => x.g === 'B' && x.play), c = st.filter(x => x.g === 'C' && x.play);
   assert.equal(b.length, 2); assert.equal(c.length, 3);
   assert.ok([...b, ...c].every(x => x.set.change && !x.set.auto && needsManual({ minidsp_auto: true }, x)));
-  assert.match(c[0].set.note, /^Set Tweeter level to -?−?\d+ dB \(DSP output gain\)\. If it is already/);
+  assert.match(c[0].set.note, /^Set Tweeter level to [+−]?\d+ dB \(DSP output gain\)\. If it is already/);
   assert.deepEqual(c.map(x => x.chip).sort(), ['T0', 'Tm2', 'Tp2']);
   assert.deepEqual(c.map(x => x.set.badge), XO.parts.find(p => p.id === 'C').orders[3]);
   assert.equal(st.at(-1).after, `Collect the sheets. Grey line on page 2: session 4, Part B ${XO.parts[1].orders[1].join(' ')}, Part C ${XO.parts[2].orders[3].join(' ')}. Then Next session.`);

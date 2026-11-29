@@ -20,6 +20,7 @@ class TestQuestionnaire(unittest.TestCase):
     def test_no_condition_or_setting_reaches_the_listener(self):
         for name, plan in plans():
             text = re.sub(r'<[^>]+>', ' ', sheets.questionnaire(plan))
+            self.assertNotIn(plan['test']['title'], text, f'{name}: the test title can say what is varied')
             for p in plan['parts']:
                 if p['kind'] != 'blind':
                     continue
@@ -54,6 +55,28 @@ class TestOperatorSheet(unittest.TestCase):
                 cells = [c for p in blind for c in p['orders'][(r - 1) % len(p['orders'])]]
                 self.assertIn('<tr><td>' + str(r) + '</td>' + ''.join(f'<td>{c}</td>' for c in cells) + '</tr>', html, f'{name} row {r}')
             self.assertIn('For the operator only', html)
+
+    def test_table_rows_match_every_session_when_parts_have_different_row_counts(self):
+        import copy, re as _re
+        d = kit.load(ROOT / 'examples/crossover-demo/test.json')
+        b = next(p for p in d['parts'] if p['id'] == 'B')
+        b['conditions']['BW4'] = {'label': 'BW4', 'set': {'crossover': 'BW4 (preset 3)'}}
+        b['samples'] = ['LR4', 'LR4', 'BW2', 'BW4']            # repeats: 4 rotation rows; Part C: 6 Williams rows
+        plan = kit.build(d, ROOT / 'examples/crossover-demo')
+        self.assertEqual([len(p['orders']) for p in plan['parts'] if p['kind'] == 'blind'], [4, 6])
+        html = sheets.operator_sheet(plan)
+        self.assertIn('mod 12', html)
+        rows = {int(m.group(1)): _re.findall(r'<td>([^<]*)</td>', m.group(2))
+                for m in _re.finditer(r'<tr><td>(\d+)</td>((?:<td>[^<]*</td>)+)</tr>', html.split('The hidden orders')[1].split('Session log')[0])}
+        self.assertEqual(len(rows), 12)
+        for n in range(1, 37):
+            want = kit.order_for(plan, 'B', n) + kit.order_for(plan, 'C', n)
+            self.assertEqual(rows[(n - 1) % 12 + 1], want, f'session {n}')
+        self.assertNotIn('Solo rounds', html)                    # this test has no solo rounds
+
+    def test_positive_gains_keep_their_sign(self):
+        _, plan = list(plans())[1]
+        self.assertIn('Tweeter level +2 dB', sheets.operator_sheet(plan))
 
     def test_files_are_written(self):
         _, plan = next(plans())

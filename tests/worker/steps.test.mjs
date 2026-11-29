@@ -33,7 +33,8 @@ test('System D: which pages a listener sees', () => {
 
 test('the public plan never tells the phone what a blind part varies', () => {
   const t = JSON.stringify(SYSD);
-  for (const w of ['orders', 'conditions', 'woofer', '-11.6', 'Rp', 'R3', 'design_label', 'history']) assert.ok(!t.includes(w), w);
+  for (const w of ['orders', 'conditions', 'woofer', '-11.6', 'Rp', 'R3', 'design_label', 'history', 'System D']) assert.ok(!t.includes(w), w);
+  assert.match(SYSD.test.id, /^[0-9a-z]+$/);
   assert.equal(SYSD.tune.out1.label, 'Woofer level');
   assert.equal(XO.tune, null);
 });

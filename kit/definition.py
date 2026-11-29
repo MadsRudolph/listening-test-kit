@@ -76,13 +76,13 @@ class _Checker:
             st = settings.get(k)
             if st is None:
                 self.err(f'{where}: "{k}" is not one of the settings ({", ".join(settings) or "none defined"})')
-            elif st.get('unit'):
+            elif st.get('unit') or 'range' in st:        # numeric (a range without a unit is reported once, at the setting)
                 if not _num(val):
-                    self.err(f'{where}: {k} must be a number in {st["unit"]}')
+                    self.err(f'{where}: {k} must be a number' + (f' in {st["unit"]}' if st.get('unit') else ''))
                 elif 'range' in st and isinstance(st['range'], list) and len(st['range']) == 2:
                     lo, hi = st['range']
                     if not lo <= val <= hi:
-                        self.err(f'{where}: {k} {val:g} {st["unit"]} is outside its range {lo:g}..{hi:g}')
+                        self.err(f'{where}: {k} {val:g} {st.get("unit", "")} is outside its range {lo:g}..{hi:g}'.replace('  ', ' '))
             elif not isinstance(val, str) or not val.strip():
                 self.err(f'{where}: {k} must be a text the operator can read, e.g. "3.3 Ω"')
 

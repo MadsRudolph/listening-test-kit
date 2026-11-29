@@ -39,7 +39,8 @@ const GAIN_RANGE = TUNE ? { out1: PLAN.settings[OUT_SETTING.out1].range, out2: P
 // What the phone form and the tune page may know: the questions and the shape of each part, never the orders,
 // the conditions or the settings behind them (listeners must not learn what a blind part varies).
 export const PUBLIC_PLAN = {
-  test: { title: PLAN.test.title },
+  // only an anonymous id (for the phone's saved draft): the title could tell listeners what is being varied
+  test: { id: [...PLAN.test.title].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7).toString(36) },
   sessions: { seats: PLAN.sessions.seats.map(({ id, label }) => ({ id, label })), solo: !!(PLAN.sessions.solo && SOLO_BLIND.length) },
   tracks: PLAN.tracks.map(({ id, name, about, length }) => ({ id, name, about, length })),
   gap: PLAN.sessions.gap_seconds || 0,

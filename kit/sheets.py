@@ -8,6 +8,7 @@ operator-sheet.html  for the operator only: the design, the setup checklist, wha
                      table of hidden orders (session n uses row ((n - 1) mod rows) + 1).
 """
 import html
+import math
 from pathlib import Path
 
 from .definition import part
@@ -64,7 +65,8 @@ def _play(plan, play):
 
 def questionnaire(plan):
     t, s = plan['test'], plan['sessions']
-    b = [f'<h1>{esc(t["title"])}</h1>',
+    # The listener's sheet never shows the test's title: it could say what is being varied.
+    b = ['<h1>Loudspeaker listening test</h1>',
          f'<p class="sub">{esc(" · ".join(x for x in (t.get("course"), t.get("room")) if x))}</p>',
          f'<p>Session <span class="fill"></span> &nbsp; Seat: <span class="opts">'
          + ''.join(f'<span><span class="box"></span>{esc(x["label"])}</span>' for x in s['seats']) + '</span></p>']
@@ -106,12 +108,14 @@ def questionnaire(plan):
         b.append(f'<h2>Last question</h2><p><b>{esc(q["title"])}</b> <span class="note">{esc(q.get("hint", ""))}</span></p>'
                  '<div class="lines"></div><div class="lines"></div><div class="lines"></div>')
     b.append('<p class="sub" style="margin-top:6mm">Thank you for listening!</p>')
-    return _doc(f'{t["title"]} · questionnaire', ''.join(b))
+    return _doc('Loudspeaker listening test · questionnaire', ''.join(b))
 
 
 def _val(plan, k, v):
     st = plan['settings'].get(k, {})
-    return f'{v:g} {st["unit"]}' if st.get('unit') and isinstance(v, (int, float)) else str(v)
+    if st.get('unit') and isinstance(v, (int, float)):
+        return f'{v:+g} {st["unit"]}' if st['unit'] == 'dB' and v > 0 else f'{v:g} {st["unit"]}'
+    return str(v)
 
 
 def _label(plan, k):
@@ -146,12 +150,15 @@ def operator_sheet(plan):
             + esc('; '.join(f'{_label(plan, k)} {_val(plan, k, x)}' + (' (MiniDSP)' if k in plan['automated'] else '') for k, x in v['changes'].items()) or 'the design')
             + '</td></tr>' for c, v in p['conditions'].items()) + '</table>')
     if blind:
-        rows = max(len(p['orders']) for p in blind)
+        rows = 1                                  # least common multiple: every part's pattern repeats within the table
+        for p in blind:
+            rows = rows * len(p['orders']) // math.gcd(rows, len(p['orders']))
         head = ''.join(f'<th>{esc(p["id"])} {esc(sid[6:] if sid.startswith("sample") else sid)}</th>' for p in blind for sid in p['sample_ids'])
         body = ''.join('<tr><td>' + str(r) + '</td>' + ''.join(f'<td>{esc(c)}</td>' for p in blind for c in p['orders'][(r - 1) % len(p['orders'])]) + '</tr>'
                        for r in range(1, rows + 1))
+        solo = plan['sessions'].get('solo') and any(p['solo'] is True for p in blind)
         b.append(f'<h2 class="page">The hidden orders</h2><p class="sub">Session n uses row ((n − 1) mod {rows}) + 1: session 1 → row 1, '
-                 f'session {rows + 1} → row 1 again. Solo rounds get their own random order from the server.</p>'
+                 f'session {rows + 1} → row 1 again.{" Solo rounds get their own random order from the server." if solo else ""}</p>'
                  f'<table><tr><th>row</th>{head}</tr>{body}</table>')
         b.append('<h2>Session log</h2><table><tr><th>session</th><th>row</th><th>date, time</th><th class="q">listeners (seats)</th><th class="q">notes: anything that went wrong</th></tr>'
                  + ''.join('<tr><td style="height:9mm"></td><td></td><td></td><td></td><td></td></tr>' for _ in range(10)) + '</table>')

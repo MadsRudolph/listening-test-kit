@@ -121,10 +121,10 @@ const SEATS = PLAN.sessions.seats;
 let answers = {}, idx = 0, sending = false, sent = false, sendError = '';
 try {
   const d = JSON.parse(localStorage.getItem(STORE) || 'null');
-  if (d && d.answers && (!d.test || d.test === PLAN.test.title)) { answers = d.answers; idx = Math.min(d.idx || 0, steps.length - 1); }
+  if (d && d.answers && (!d.test || d.test === PLAN.test.id)) { answers = d.answers; idx = Math.min(d.idx || 0, steps.length - 1); }
 } catch (e) {}
 if (!SOLO_AVAILABLE) answers.mode = 'group';
-const save = () => { try { localStorage.setItem(STORE, JSON.stringify({ answers, idx, test: PLAN.test.title })); } catch (e) {} };
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify({ answers, idx, test: PLAN.test.id })); } catch (e) {} };
 const clear = () => { try { localStorage.removeItem(STORE); } catch (e) {} };
 const isSolo = () => answers.mode === 'solo';
 const key = (part, item, attr) => `${part}_${item}_${attr}`;

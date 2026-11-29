@@ -33,7 +33,9 @@ optional (see [automation](#automation-optional)).
 
 ## 2. Start from the example
 
-`test.json` starts as the System D test that Group 10 ran in November 2026. Read it once: it has comments (lines that
+**Your test is the file `test.json` at the top of the kit's folder.** The deploy button, the control panel and
+`kit deploy` all use that file. It starts as a copy of the System D test that Group 10 ran in November 2026
+(`examples/system-d/test.json` is the untouched original). Read it once: it has comments (lines that
 start with `//`) on every section. A smaller example without a MiniDSP is
 [`examples/crossover-demo/test.json`](../examples/crossover-demo/test.json). It compares two crossover types and three
 tweeter levels, all by hand. It is the best starting point for most groups:
@@ -53,7 +55,9 @@ Edit it on GitHub (if your course deployed with the button, every saved change g
           "loudspeaker": "2-way, 6.5\" woofer, 1\" dome, active DSP crossover", "room": "IEC listening room" }
 ```
 
-Only `title` is required. The results page, the report and the operator's panel show these lines.
+Only `title` is required. The operator's panel, the operator sheet, the results page and the report show these lines.
+Listeners never see the title (the phone form and the paper questionnaire just say "Loudspeaker listening test"), so it
+may say what you are testing.
 
 ### `settings` and `design`: what can change, and the loudspeaker as designed
 
@@ -67,7 +71,9 @@ Only `title` is required. The results page, the report and the operator's panel 
 
 - Give each setting a short name (`tweeter`) and a `label` the operator reads ("Tweeter level"). The optional `hint`
   says where the setting is.
-- A number needs a `unit`. `range` keeps every value within limits; the checker refuses anything outside it.
+- A number needs a `unit`. `range` keeps every value within limits, both ends included (`[-6, 6]` allows −6 and +6);
+  the checker refuses anything outside it. Set by hand, any number in the range is fine; set by the MiniDSP, values go in
+  0.1 dB steps.
 - Anything else is text the operator reads, like `"8.2 Ω"` or `"one vent open (160 mm), the other plugged"`.
 - `design` gives **every** setting its value in the finished loudspeaker.
 
@@ -86,6 +92,8 @@ Listeners never see settings or conditions. The phone form only ever says "Part 
   phone. Seat ids are one capital letter, and `S` is reserved (it marks solo listeners).
 - `rating_seconds` is the time to rate after each excerpt; `gap_seconds` is the pause between two tracks of one sample.
 - `solo: true` lets one listener run the test alone from their phone. It needs automation (see below).
+- Defaults if you leave them out: `rating_seconds` 40, `gap_seconds` 2 (only used between two tracks of one sample),
+  `solo` false.
 
 ### `tracks`: the music
 
@@ -96,11 +104,15 @@ Listeners never see settings or conditions. The phone form only ever says "Part 
 ]
 ```
 
-- `name` is what listeners see; `about` helps them remember the track ("solo voice").
+- `id` is how parts refer to the track: lower-case letters, digits and `_`.
+- `name` is what listeners see; `about` helps them remember the track ("solo voice"). `title` (optional) is the song's
+  full title, for the operator's Tracks view.
 - Use a local `file` (recommended: the panel cuts, fades and levels it to −23 LUFS) or a `spotify` link
   (`"spotify:track:…"`; the panel can only start and stop it, not level it).
 - `start` and `length` are in seconds. Excerpts of 45–90 s work well.
-- Music never goes into the repository. Bring the files on the lab PC. `make_excerpts.py` cuts and levels excerpts.
+- A `file` path is relative to the **library folder on the lab PC** (set in the panel's Output view), not to the
+  repository: music never goes into the repository. `kit check` cannot see the lab PC's files, so check the panel's
+  Tracks view before the first session: a missing file shows in red. `make_excerpts.py` cuts and levels excerpts.
 
 ### `parts`: what the listeners do
 
@@ -130,15 +142,20 @@ A **blind** part compares conditions:
 ```
 
 - `play`: the track(s) every sample plays, in order.
-- `conditions`: the design plus changes under `set`. A condition with no `set` is the design.
+- `conditions`: the design plus changes under `set`. A condition with no `set` is the design. Condition names are
+  letters and digits, at most 12 (`D`, `R8`, `LR4`, `X350`). Only the operator and the results see them.
 - `samples`: which condition each sample plays, here three samples. A condition may appear twice, for example
   `["D", "D", "L", "H"]`. Listeners then rate the design twice, and the results show whether they are consistent.
 - `orders`: leave this out and the kit makes balanced orders. With all conditions different, it uses a Williams design:
   each condition comes in every position equally often and follows every other equally often. With repeats, it uses
-  rotations. You can also type your own rows, e.g. `"orders": ["DLDH", "HDLD"]`.
+  rotations. You can also type your own rows, as lists: `"orders": [["X250", "X350"], ["X350", "X250"]]`. When every
+  condition name is one character, a row may be a string: `"orders": ["DLDH", "HDLD"]`. Each row must use exactly the
+  conditions in `samples`.
 - `final`: `"best"` asks "which sample did you like best?", `"preference"` asks "which did you prefer?" (use it for two
-  samples), `"none"` asks nothing.
-- `comment: true` adds an optional comment box to every sample.
+  samples), `"none"` asks nothing. The results count the choice for the chosen sample's condition, so with the design
+  played twice, either of its two samples counts for the design.
+- `questions: []` puts the part on the operator's script but not on the form: the samples play, nobody rates them.
+- `comment: true` adds an optional comment box to every sample (there is no single box per part).
 - `title` is for the operator and the results only. Listeners see "Part C · Sample 2". An `intro` gives the part an
   opening page.
 
@@ -158,10 +175,21 @@ Pick questions by id; the wording and scales are fixed, so results stay comparab
 | `clarity` | Clarity | 1 muffled, blurred … 5 clear, detailed |
 | `overall` | Overall sound quality | 0 as bad as you can imagine … 10 as good as you can imagine |
 
-Asked once per listener (`listener_questions`): `hearing`, `experience`, `group_member`. Asked at the end
-(`closing_questions`): `last_change` ("If you could change one thing about how this loudspeaker sounds…").
+Asked once per listener (`listener_questions`):
 
-Your own rating question, under `"questions"` at the top level:
+| id | asks |
+|---|---|
+| `hearing` | Do you have any known hearing problems? No / Yes, and if yes: which? |
+| `experience` | Listening experience: none / I play music / I work with audio or study acoustics |
+| `group_member` | Have you worked on this loudspeaker? No / Yes |
+
+Asked at the end (`closing_questions`): `last_change`, "If you could change one thing about how this loudspeaker
+sounds, what would it be?" (free text). These are the only ones; you cannot add your own listener or closing questions.
+
+Your own rating question goes under `"questions"` at the top level. `values` are whole numbers, `labels` has one label
+per value (so the same length), and `lo` / `hi` (optional) describe the two ends. `kind` is optional: `"amount"` marks a
+too-little … too-much scale whose middle value is "just right" (the analysis draws that line), anything else is a plain
+scale. Any length works, e.g. a 1–7 scale:
 
 ```jsonc
 "questions": {
@@ -207,18 +235,24 @@ Only if your loudspeaker runs on a **MiniDSP 2x4 HD** connected to the lab PC ov
 python3 -m kit check test.json
 ```
 
-The output is either a summary (parts, samples, how many order rows, what needs a hand) and `OK`, or a list of plain
-problems to fix. When you edit on GitHub with the deploy button, a broken file stops the build, and the build log shows
+The output is either a summary and `OK`, or a list of plain problems to fix. In the summary, "by hand: X350, X500" lists
+the conditions that change something by hand; going back to the design between samples is a change by hand too, and
+the panel tells the operator about it at every sample. When you edit on GitHub with the deploy button, a broken file stops the build, and the build log shows
 this same list.
 
 Then rehearse silently on your laptop. Nothing is heard and nothing is sent to a MiniDSP:
 
 ```
-python3 control-panel/control_panel.py --test
+python3 control-panel/control_panel.py --test                                  # uses test.json
+python3 control-panel/control_panel.py --test --test-file path/to/other.json  # any other test file
 ```
 
 Go through one session in the Steps view. The SET row tells you what you will change before each sample. If it
 looks wrong, fix `test.json` and restart the panel.
+
+Two more commands help: `python3 -m kit sheets test.json -o sheets/` writes the paper questionnaire and the operator
+sheet (open them in a browser to see your test as the listeners and the operator will), and
+`python3 -m kit build test.json` prints the full expanded plan, including the orders the kit made.
 
 ## 5. Common mistakes
 
@@ -234,7 +268,7 @@ looks wrong, fix `test.json` and restart the panel.
 
 ## 6. Reference: every field
 
-`kit` is always `1`. Required: `test.title`, `design`, `sessions.seats`, `tracks`, `parts`. Everything else is optional.
+Required: `kit` (always `1`), `test.title`, `design`, `sessions.seats`, `tracks`, `parts`. Everything else is optional.
 
 | where | field | type | meaning |
 |---|---|---|---|
