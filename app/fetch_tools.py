@@ -98,9 +98,22 @@ def fetch(osname, arch, out, log=print):
     if osname == 'linux':
         url = MPV_APPIMAGE.format(tag=urllib.parse.quote(MPV_APPIMAGE_TAG, safe=''), arch='aarch64' if arch == 'arm64' else 'x86_64')
         data, _ = get(url, log)
-        (out / 'mpv').write_bytes(data)
-        make_exec(out / 'mpv')
-        note('mpv', url, data, ['mpv'])
+        img = out / 'mpv.AppImage'
+        img.write_bytes(data)
+        make_exec(img)
+        if norm_os() == 'linux' and norm_arch() == arch:
+            # Unpacked now, so the app never needs FUSE to mount it (an AppImage started without FUSE can hang):
+            # tools/mpv-app is the AppImage's folder, tools/mpv a two-line script that starts its AppRun.
+            subprocess.run([str(img), '--appimage-extract'], cwd=out, check=True, timeout=600,
+                           stdout=subprocess.DEVNULL, env=dict(os.environ, APPIMAGE_EXTRACT_AND_RUN='1'))
+            (out / 'squashfs-root').rename(out / 'mpv-app')
+            img.unlink()
+            (out / 'mpv').write_text('#!/bin/sh\nexec "$(dirname "$(readlink -f "$0")")/mpv-app/AppRun" "$@"\n')
+            make_exec(out / 'mpv')
+            note('mpv', url, data, ['mpv-app/ (the AppImage, unpacked)', 'mpv'])
+        else:
+            img.rename(out / 'mpv')
+            note('mpv', url, data, ['mpv'])
     else:
         url = MPV_URL.format(v=MPV, asset=MPV_ASSETS[(osname, arch)].format(v=MPV))
         data, _ = get(url, log)

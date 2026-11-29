@@ -1,5 +1,6 @@
 # PyInstaller recipe for the app. Run through app/build.py, which fetches the tools first and packages the result.
-# On macOS the tools are copied into the .app afterwards (build.py), so the nested mpv.app keeps its own layout.
+# On macOS and Linux the tools are copied in afterwards (build.py), so mpv.app / the unpacked AppImage keep their
+# own layout (symbolic links included).
 import os
 import sys
 from pathlib import Path
@@ -20,8 +21,8 @@ datas = [
     (str(ROOT / 'app' / 'icon.png'), 'app'),
     (str(ROOT / 'LICENSE'), '.'),
 ]
-if not MAC:
-    datas.append((str(TOOLS), 'tools'))
+if sys.platform == 'win32':
+    datas.append((str(TOOLS), 'tools'))        # macOS and Linux: build.py copies them in, keeping their links
 
 a = Analysis(
     [str(ROOT / 'app' / 'launcher.py')],

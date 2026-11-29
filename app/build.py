@@ -118,6 +118,8 @@ def main():
          ROOT / 'app' / 'listening-test-kit.spec'], env=dict(os.environ, LTK_TOOLS=str(tools), LTK_VERSION=version))
     if osname == 'macos':
         mac_finish(DIST / f'{NAME}.app', tools)
+    elif osname == 'linux':
+        shutil.copytree(tools, DIST / NAME / '_internal' / 'tools', symlinks=True)
     if not a.no_smoke:
         run([sys.executable, ROOT / 'tools' / 'ci' / 'panel_smoke.py', '--app', app_executable(osname),
              '--tools', tools_in_app(osname)])
