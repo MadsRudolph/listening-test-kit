@@ -534,7 +534,8 @@ export default {
         "midtw": 0,
         "Rp": "8.2 Ω",
         "vent": "one open (160 mm), the other plugged"
-       }
+       },
+       "label": "bass −2 dB"
       }
      ]
     },
@@ -574,7 +575,8 @@ export default {
         "midtw": 0,
         "Rp": "8.2 Ω",
         "vent": "one open (160 mm), the other plugged"
-       }
+       },
+       "label": "bass +2 dB"
       }
      ]
     }

@@ -259,6 +259,8 @@ def check(d, base=None):
                 if not (isinstance(h.get('until'), str) and RE_DATE.match(h['until'])):
                     c.err(f'{where} condition {cn}: each history entry needs "until": "YYYY-MM-DD"')
                 c.values(h.get('set', {}), f'{where} condition {cn} history', settings)
+                if 'label' in h and not isinstance(h['label'], str):
+                    c.err(f'{where} condition {cn}: a history "label" must be a text')
         samples = c.lst(p.get('samples'), f'{where} "samples"')
         for sm in samples:
             if sm not in conds:
@@ -380,7 +382,8 @@ def build(d, base=None):
             for cn, cd in p['conditions'].items():
                 changes = dict(cd.get('set', {}))
                 full = {**design, **changes}
-                hist = [dict(until=h['until'], settings={**full, **h.get('set', {})}) for h in cd.get('history', [])]
+                hist = [dict(until=h['until'], settings={**full, **h.get('set', {})}, label=h.get('label', cd.get('label', cn)))
+                        for h in cd.get('history', [])]
                 conds[cn] = dict(label=cd.get('label', cn), settings=full, changes=changes,
                                  by_hand=sorted(k for k in changes if k not in automated),
                                  automatic=all(k in automated for k in changes), design=full == design, history=hist)
@@ -438,6 +441,15 @@ def condition_for(plan, pid, session, sample):
     p = part(plan, pid)
     k = sample - 1 if isinstance(sample, int) else p['sample_ids'].index(sample)
     return order_for(plan, pid, session)[k]
+
+
+def label_on(plan, pid, condition, date):
+    """A condition's label on a given day (a history entry may carry the label it had then)."""
+    c = part(plan, pid)['conditions'][condition]
+    for h in sorted(c['history'], key=lambda h: h['until']):
+        if date <= h['until']:
+            return h.get('label', c['label'])
+    return c['label']
 
 
 def settings_on(plan, pid, condition, date):

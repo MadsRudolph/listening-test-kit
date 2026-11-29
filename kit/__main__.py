@@ -36,12 +36,22 @@ def main(argv=None):
         sp.add_argument('file')
         if name == 'build':
             sp.add_argument('-o', '--out', help='write the plan here (default: print it); a .js name writes an ES module')
+    sp = sub.add_parser('analyze', help='numbers, figures and a report from the results CSV (needs matplotlib)')
+    sp.add_argument('file'); sp.add_argument('csv')
+    sp.add_argument('-o', '--out', default='analysis', help='output folder (default: ./analysis)')
+    sp.add_argument('--date', help='only the answers of this day (YYYY-MM-DD)')
     a = ap.parse_args(argv)
     try:
         plan = build(load(a.file), Path(a.file).resolve().parent)
     except DefinitionError as e:
         print(f'{Path(a.file).name}: {len(e.problems)} problem(s) to fix:\n{e}', file=sys.stderr)
         return 1
+    if a.cmd == 'analyze':
+        from .analyze import analyze
+        lines, files = analyze(plan, a.csv, a.out, a.date)
+        print('\n'.join(lines))
+        print(f'\nwrote {a.out}/numbers.txt, {", ".join(files)} and report.html')
+        return 0
     if a.cmd == 'check':
         print(summary(plan))
         print('OK')

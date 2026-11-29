@@ -86,10 +86,10 @@
       "comment": true,
       "conditions": {
         "L": { "label": "bass −5.8 dB", "set": { "woofer": -11.6 },
-               "history": [ { "until": "2026-11-26", "set": { "woofer": -7.8 } } ] },
+               "history": [ { "until": "2026-11-26", "set": { "woofer": -7.8 }, "label": "bass −2 dB" } ] },
         "D": { "label": "the design" },
         "H": { "label": "bass +5.8 dB", "set": { "woofer": 0 },
-               "history": [ { "until": "2026-11-26", "set": { "woofer": -3.8 } } ] }
+               "history": [ { "until": "2026-11-26", "set": { "woofer": -3.8 }, "label": "bass +2 dB" } ] }
       },
       "samples": ["D", "D", "L", "H"],
       "orders": ["DLDH", "HDLD", "DHLD", "LDHD", "DHDL", "DLHD"],

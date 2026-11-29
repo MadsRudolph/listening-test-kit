@@ -113,5 +113,24 @@ test file. Changes are made by hand, with "✓ Set done", unless the test's `aut
 with every switch: each step plays the same tracks with the same voice cue, sends the same gains and asks for the
 same changes; only wording improved (e.g. "bass −5.8 dB", which the old panel still called "−2 dB").
 
+## Analysis (phase 5)
+
+```
+python3 -m kit analyze examples/system-d/test.json results.csv -o analysis/          # needs matplotlib
+python3 -m kit analyze examples/system-d/test.json results.csv --date 2026-11-26     # one day only
+```
+
+From the server's `/results.csv` it writes `numbers.txt`, the figures and a one-page `report.html` (figures
+embedded): mean (sd, n) per question, track and hidden condition; how often each condition was chosen; for every
+condition the paired difference to the design per listener with a 95 % confidence interval; the repeat check when a
+condition is played twice; the comments; and, when the CSV spans several days, a comparison by day. A setting
+that changed between test days (a condition's `history`) is never pooled: System D's L was −7.8 dB until
+26 Nov and −11.6 dB after, so the report keeps the two apart and plots each at its own level.
+`tests/test_analyze.py` checks every mean (sd, n) against the original 18- and 26-Nov analysis (private data).
+
+![Analysis figure: one line per listener against the real tweeter level](docs/screenshots/analysis-example.png)
+*A figure from `kit analyze` for the crossover demo, with made-up answers: each listener's ratings against the
+real setting value, and the mean.*
+
 Not in this repository: music (bring your own files), listeners' answers, and the spoken cue recordings
 (`control-panel/cues/*.wav`; the panel runs without them).
