@@ -1,5 +1,7 @@
 # listening-test-kit
 
+[![tests on Windows, macOS and Linux](https://github.com/MadsRudolph/listening-test-kit/actions/workflows/tests.yml/badge.svg)](https://github.com/MadsRudolph/listening-test-kit/actions/workflows/tests.yml)
+
 Run a **blind loudspeaker listening test** with a phone in every listener's hand: hidden, balanced sample orders, an
 operator panel that says what to set and what to play, a results page with the hidden conditions decoded, and an
 analysis with confidence intervals at the end. A group describes its whole test in **one file**, `test.json`; the kit

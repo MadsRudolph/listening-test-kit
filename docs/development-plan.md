@@ -94,3 +94,12 @@ before the January course starts. Phase 1 matters most, because every later phas
   added as automation later if the course has them. In the pitch, show the kit by hand first, then the MiniDSP as the extra.
 - **Hardware the course owns:** document the IEC room's chain once (USB DAC, amplifier, and the MiniDSP 2x4 HD
   for the optional automation) in the teacher guide, so groups know what is already there.
+
+## After phase 9: Windows, macOS and Linux (29-Nov)
+
+Most course PCs run Windows. The panel talks to mpv over a named pipe on Windows and a Unix socket elsewhere, lists
+output devices through mpv, and uses pactl/MPRIS (Spotify control) only on Linux. `kit setup-pc` gives the install
+command per OS (choco, brew, pacman/apt/dnf) and finds mpv/ffmpeg in the usual Windows folders even before a new
+terminal is opened; `--install-minidsp` downloads the right minidsp-rs build. GitHub Actions runs every test plus a
+real-mpv smoke test of the panel on all three for every push. Not yet tried by hand: a real Windows or Mac laptop in
+the listening room, and the MiniDSP over USB from Windows or macOS.

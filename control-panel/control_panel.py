@@ -2173,6 +2173,16 @@ def make_handler(panel):
     return H
 
 
+class LocalServer(ThreadingHTTPServer):
+    """The panel's web server. HTTPServer.server_bind looks up the computer's network name (socket.getfqdn), which
+    takes 30+ seconds on some Macs; the panel only ever listens on 127.0.0.1, so the name is not needed."""
+
+    def server_bind(self):
+        import socketserver
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def main():
     for stream in (sys.stdout, sys.stderr):               # a Windows console must never crash on "Ω" or "→"
         try:
@@ -2203,7 +2213,7 @@ def main():
         SoloLink.KEY_FILE = Path(a.admin_key).resolve()
     url = f'http://127.0.0.1:{a.port}/'
     try:
-        srv = ThreadingHTTPServer(('127.0.0.1', a.port), None)
+        srv = LocalServer(('127.0.0.1', a.port), None)
     except OSError:
         print(f'Port {a.port} is busy: the panel is probably running already (or another program uses it: try --port 8772). Opening {url}')
         if not a.no_browser:
