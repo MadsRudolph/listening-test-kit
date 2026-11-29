@@ -46,13 +46,19 @@ def main(argv=None):
     sp.add_argument('--dry-run', action='store_true', help='build and check everything, upload nothing')
     sp = sub.add_parser('results', help="download a deployment's results CSV")
     sp.add_argument('name'); sp.add_argument('-o', '--out', default='results.csv')
+    sp = sub.add_parser('undeploy', help='delete a deployment from Cloudflare, answers included (download them first)')
+    sp.add_argument('name'); sp.add_argument('--yes', action='store_true', help='do not ask')
     sp = sub.add_parser('setup-pc', help='check the lab PC for what the control panel needs')
     sp.add_argument('--minidsp', action='store_true', help='also the MiniDSP tool (optional automation)')
     a = ap.parse_args(argv)
-    if a.cmd in ('deploy', 'results'):
-        from .deploy import DeployError, deploy, results
+    if a.cmd in ('deploy', 'results', 'undeploy'):
+        from .deploy import DeployError, deploy, results, undeploy
         try:
-            if a.cmd == 'deploy':
+            if a.cmd == 'undeploy':
+                if not a.yes and input(f'Delete "{a.name}" and all its answers from Cloudflare? Type the name to confirm: ').strip() != a.name:
+                    print('not deleted'); return 1
+                undeploy(a.name)
+            elif a.cmd == 'deploy':
                 deploy(a.file, a.name, a.domain, a.dry_run)
             else:
                 results(a.name, a.out)

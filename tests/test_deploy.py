@@ -101,6 +101,17 @@ class TestDeploy(unittest.TestCase):
             Dp.deploy(broken, 'unit-test-kit', runner=FakeWrangler(), log=self.log.append)
         self.assertIn('has problems', str(e.exception))
 
+    def test_undeploy_deletes_worker_store_and_key(self):
+        w = FakeWrangler()
+        self.deploy(w)
+        w2 = FakeWrangler()
+        Dp.undeploy('unit-test-kit', runner=w2, log=self.log.append)
+        self.assertEqual([c[0][:2] for c in w2.calls], [['delete', 'unit-test-kit'], ['kv', 'namespace']])
+        self.assertIn('-y', w2.calls[1][0])
+        self.assertFalse((Dp.STATE / 'unit-test-kit.admin-key').exists())
+        with self.assertRaises(Dp.DeployError):
+            Dp.undeploy('unit-test-kit', runner=w2, log=self.log.append)
+
     def test_results_download_uses_the_key(self):
         self.deploy(FakeWrangler())
         seen = {}

@@ -3,6 +3,7 @@
     python3 -m kit deploy examples/system-d/test.json --name system-d-2027        # first time and every update
     python3 -m kit deploy ... --domain listening.example.org                      # on the course's own domain
     python3 -m kit results system-d-2027 -o results.csv                            # the answers, for kit analyze
+    python3 -m kit undeploy system-d-2027                                          # remove it, answers included
 
 Needs Node 20+ (wrangler runs through npx) and `npx wrangler login` once, with the course's account.
 What `deploy` does, in order (running it again reuses everything that already exists):
@@ -154,6 +155,21 @@ def deploy(test_file, name, domain=None, dry_run=False, runner=run, log=print):
         f'\nControl panel: python3 control-panel/control_panel.py --test-file {os.path.relpath(test_file, ROOT)} '
         f'--admin-key {os.path.relpath(paths(name)[1], ROOT)}')
     return dict(name=name, url=url, dry_run=False)
+
+
+def undeploy(name, runner=run, log=print):
+    """Delete the Worker and its answers store, then forget the deployment on this PC. Download the results first."""
+    state = load_state(name)
+    if not state:
+        raise DeployError(f'no deployment "{name}" on this PC (deployments/{name}.json)')
+    runner(WRANGLER + ['delete', name], input='y\n')
+    log(f'Worker "{name}" deleted')
+    if state.get('kv_id'):
+        runner(WRANGLER + ['kv', 'namespace', 'delete', '--namespace-id', state['kv_id'], '-y'])
+        log(f'answers store deleted')
+    for f in paths(name):
+        f.unlink(missing_ok=True)
+    log('local state and admin key removed')
 
 
 def results(name, out=None, opener=urllib.request.urlopen):

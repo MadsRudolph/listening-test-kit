@@ -141,12 +141,16 @@ python3 -m kit deploy tests/our-test.json --name our-test-2027 [--domain listeni
 python3 control-panel/control_panel.py --test-file tests/our-test.json --admin-key deployments/our-test-2027.admin-key
 python3 -m kit results our-test-2027 -o results.csv       # after the sessions
 python3 -m kit analyze tests/our-test.json results.csv -o analysis/
+python3 -m kit undeploy our-test-2027                    # at the end of the course: removes it, answers included
 ```
 
 `kit deploy` builds the phone form and server from the test file into `build/<name>/` (the repo is not changed),
 finds or creates the answers store, deploys, and sets a new random admin key, kept in `deployments/<name>.admin-key`
 (git-ignored; it opens the results page). Running it again updates the same deployment. `--dry-run` builds and checks
 everything without uploading. (`web/wrangler.jsonc` is the original System D deployment; `kit deploy` writes its own.)
+Tried for real on 29 Nov 2026: a throwaway deployment of the crossover demo on a Cloudflare account (workers.dev),
+a made-up answer submitted, `kit results` downloaded it with the hidden conditions decoded, then it was removed.
+A new answer can take up to a minute to show in the results (Cloudflare KV lists are eventually consistent).
 
 Not in this repository: music (bring your own files), listeners' answers, and the spoken cue recordings
 (`control-panel/cues/*.wav`; the panel runs without them).
