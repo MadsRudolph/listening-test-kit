@@ -61,6 +61,7 @@ All screenshots come from a rehearsal with made-up answers and generated demo au
 ```
 cd control-panel
 python3 control_panel.py --test        # opens http://127.0.0.1:8771, plays to a null output
+python3 control_panel.py --test --test-file ../examples/crossover-demo/test.json   # another test, all by hand
 python3 -m unittest discover -s tests  # 57 tests, no network or hardware
 ```
 
@@ -77,8 +78,9 @@ change is made by hand unless the optional `"automation"` section hands some set
 ```
 python3 -m kit check examples/system-d/test.json              # plain-language list of anything wrong, or a summary
 python3 -m kit build examples/system-d/test.json -o plan.json  # the expanded plan the kit runs from
-python3 -m unittest discover -s tests -t .                    # 52 tests; the server's need Node 20+,
-                                                               # the browser tests `npm install` + Chromium
+python3 -m unittest discover -s tests -t .                    # everything: kit, server, form, panel; the
+                                                               # server's need Node 20+, the browser tests
+                                                               # `npm install` + Chromium
 ```
 
 Leave out a part's `"orders"` and the kit makes balanced ones (a Williams design, or rotations when a condition
@@ -101,8 +103,15 @@ automation, orders made by the kit) runs on the same code.
 settings behind them: listeners only ever see "Part B · Sample 2". `web/public/steps.js` turns it into the pages.
 `tests/browser/` fills in the frozen System D form and the new one with the same choices, in a group session and in
 solo rounds (with a stand-in for the panel): the stored answers are identical and every page reads the same, except
-the start page, which now works out the length from the tracks. The control panel still has the System D test
-written in (phase 4).
+the start page, which now works out the length from the tracks.
+
+**And the control panel (phase 4):** `python3 control_panel.py --test-file <test.json>` (default: the System D
+example). The session script (`control-panel/panel_steps.js`), the order tables, the setup checklist, the "do not
+change" list, the quick-play buttons, the solo round and the MiniDSP limits and crossover files all come from the
+test file. Changes are made by hand, with "✓ Set done", unless the test's `automation` hands them to the MiniDSP.
+`tests/worker/panel_steps.test.mjs` runs the frozen System D panel's step code next to the new one for 12 sessions
+with every switch: each step plays the same tracks with the same voice cue, sends the same gains and asks for the
+same changes; only wording improved (e.g. "bass −5.8 dB", which the old panel still called "−2 dB").
 
 Not in this repository: music (bring your own files), listeners' answers, and the spoken cue recordings
 (`control-panel/cues/*.wav`; the panel runs without them).

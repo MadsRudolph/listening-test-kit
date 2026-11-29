@@ -25,7 +25,7 @@ RE_ID = re.compile(r'^[a-z][a-z0-9_]{0,30}$')
 RE_COND = re.compile(r'^[A-Za-z0-9]{1,12}$')
 RE_SET = re.compile(r'^[A-Za-z][A-Za-z0-9_]{0,30}$')
 RE_DATE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
-MINIDSP_OUTPUTS = 4                    # the 2x4 HD has outputs 0..3
+MINIDSP_OUTPUTS = 2                    # the 2x4 HD has outputs 0..3; the panel drives Out 1 and Out 2 (0, 1)
 AUTOMATION = ('minidsp_2x4hd',)        # devices the kit can drive (optional)
 
 
@@ -87,8 +87,8 @@ class _Checker:
                 self.err(f'{where}: {k} must be a text the operator can read, e.g. "3.3 Ω"')
 
 
-def check(d):
-    """Return the list of problems (empty = fine)."""
+def check(d, base=None):
+    """Return the list of problems (empty = fine). `base`: the test file's folder, to check referenced files."""
     c = _Checker(d)
     if not isinstance(d, dict):
         return ['the definition must be one JSON object { … }']
@@ -120,12 +120,19 @@ def check(d):
 
     auto = c.obj(d.get('automation', {}), '"automation"')
     automated = {}
-    for dev, mapping in auto.items():
+    for dev, conf in auto.items():
         if dev not in AUTOMATION:
             c.err(f'automation "{dev}" is not supported (supported: {", ".join(AUTOMATION)}); leave it out to set everything by hand')
             continue
+        conf = c.obj(conf, f'automation "{dev}"')
+        for k in conf:
+            if k not in ('outputs', 'filters', 'filter_biquads'):
+                c.err(f'automation {dev}: unknown key "{k}" (use "outputs" and, optionally, "filters" and "filter_biquads")')
+        fb = conf.get('filter_biquads')
+        if fb is not None and not (isinstance(fb, int) and not isinstance(fb, bool) and 1 <= fb <= 4):
+            c.err(f'automation {dev}: "filter_biquads" must be 1..4 (biquads per output in each filter file)')
         used = Counter()
-        for name, idx in c.obj(mapping, f'automation "{dev}"').items():
+        for name, idx in c.obj(conf.get('outputs', {}), f'automation {dev} "outputs"').items():
             st = settings.get(name)
             if st is None:
                 c.err(f'automation {dev}: "{name}" is not one of the settings')
@@ -133,7 +140,7 @@ def check(d):
             if st.get('unit') != 'dB':
                 c.err(f'automation {dev}: "{name}" must be a gain setting ("unit": "dB") to be set by the MiniDSP')
             if not (isinstance(idx, int) and not isinstance(idx, bool) and 0 <= idx < MINIDSP_OUTPUTS):
-                c.err(f'automation {dev}: "{name}" needs a MiniDSP output 0..{MINIDSP_OUTPUTS - 1} (Out 1 is 0)')
+                c.err(f'automation {dev}: "{name}" needs MiniDSP output 0 or 1 (Out 1 is 0; the panel drives Out 1 and Out 2)')
             else:
                 used[idx] += 1
             rg = st.get('range')
@@ -147,6 +154,13 @@ def check(d):
         for idx, n in used.items():
             if n > 1:
                 c.err(f'automation {dev}: two settings use MiniDSP output {idx}')
+        for out, f in c.obj(conf.get('filters', {}), f'automation {dev} "filters"').items():
+            if out not in ('0', '1'):
+                c.err(f'automation {dev} filters: "{out}" must be "0" (Out 1) or "1" (Out 2)')
+            if not isinstance(f, str) or not f.strip():
+                c.err(f'automation {dev} filters: Out {out} needs a file name (relative to the test file)')
+            elif base is not None and not (Path(base) / f).is_file():
+                c.err(f'automation {dev} filters: {f} not found next to the test file')
 
     def check_auto_values(vals, where):
         for k, v in (vals or {}).items():
@@ -289,6 +303,27 @@ def check(d):
                       'or set "solo": false under "sessions"')
     if not parts:
         c.err('"parts" needs at least one part')
+    for p in parts:
+        if not isinstance(p, dict):
+            continue
+        if 'operator_note' in p and not isinstance(p['operator_note'], str):
+            c.err(f'part {p.get("id")}: "operator_note" must be a text')
+        if 'auto' in p and not isinstance(p['auto'], bool):
+            c.err(f'part {p.get("id")}: "auto" must be true or false')
+    for i, it in enumerate(c.lst(d.get('setup', []), '"setup"')):
+        it = c.obj(it, f'setup item {i + 1}')
+        if not (isinstance(it.get('id'), str) and isinstance(it.get('what'), str)):
+            c.err(f'setup item {i + 1}: needs an "id" and a "what" (one line), "how" is optional')
+        if it.get('tool') not in (None, 'tones', 'level'):
+            c.err(f'setup item {i + 1}: "tool" can be "tones" (check-tone buttons) or "level" (play the level track)')
+    if d.get('output_device') is not None and not isinstance(d.get('output_device'), str):
+        c.err('"output_device" must be the name of the audio interface, e.g. "Schiit Modi"')
+    dnc = d.get('do_not_change', [])
+    if not (isinstance(dnc, list) and all(isinstance(x, str) for x in dnc)):
+        c.err('"do_not_change" must be a list of short texts')
+    srv = d.get('server')
+    if srv is not None and not (isinstance(srv, str) and re.match(r'^https?://[^\s/]+', srv)):
+        c.err('"server" must be the web address of the phone form, e.g. "https://listening.example.org"')
     return c.p
 
 
@@ -305,9 +340,9 @@ def _show(row):
     return row if isinstance(row, str) else ' '.join(map(str, row))
 
 
-def build(d):
-    """Check, then expand into the plan. Raises DefinitionError."""
-    problems = check(d)
+def build(d, base=None):
+    """Check, then expand into the plan. Raises DefinitionError. `base`: the test file's folder."""
+    problems = check(d, base)
     if problems:
         raise DefinitionError(problems)
     d = copy.deepcopy(d)
@@ -316,16 +351,18 @@ def build(d):
     rating = {**Q.RATING, **d.get('questions', {})}
     design = dict(d['design'])
     automation = d.get('automation', {})
-    automated = {k: dev for dev, m in automation.items() for k in m}
+    automated = {k: dev for dev, m in automation.items() for k in m.get('outputs', {})}
     plan = {
         'kit': KIT_VERSION, 'test': d['test'], 'settings': d.get('settings', {}), 'design': design,
         'automation': automation, 'automated': automated, 'sessions': d['sessions'], 'tracks': tracks,
         'listener_questions': [dict(id=q, **Q.LISTENER[q]) for q in d.get('listener_questions', [])],
         'closing_questions': [dict(id=q, key=q, **Q.CLOSING[q]) for q in d.get('closing_questions', [])],
-        'questions': {}, 'parts': [],
+        'questions': {}, 'parts': [], 'setup': d.get('setup', []), 'server': d.get('server', ''),
+        'do_not_change': d.get('do_not_change', []), 'output_device': d.get('output_device', ''),
     }
     for p in d['parts']:
         out = {k: p[k] for k in ('id', 'kind', 'title', 'intro') if k in p}
+        out.update(operator_note=p.get('operator_note', ''), auto=p.get('auto', True))
         out.update(enabled=p.get('enabled', True), optional=bool(p.get('optional', False)),
                    solo=p.get('solo', 'optional' if p['kind'] == 'rate' else None), questions=list(p.get('questions', [])))
         for q in out['questions']:

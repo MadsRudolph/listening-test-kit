@@ -1,4 +1,4 @@
-"""Load System D filters: file parsing, command list, silent mode and failures. No hardware: subprocess is mocked."""
+"""Load the test's MiniDSP filters (System D example): file parsing, command list, silent mode and failures. No hardware: subprocess is mocked."""
 import sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
@@ -68,7 +68,7 @@ class TestLoad(MiniDSPTestCase):
         self.assertEqual(r, dict(steps=28, simulated=False))
         self.assertEqual(self.run_mock.call_count, 28)
         self.assertEqual(m.last_gains, dict(output1=-5.8, output2=0.0))
-        self.assertIn('System D filters loaded', m.status(True)['filters'])
+        self.assertIn('Filters loaded', m.status(True)['filters'])
 
     def test_silent_mode_sends_nothing(self):
         m = cp.MiniDSPControl(null_audio=True)

@@ -56,13 +56,26 @@ class TestCheck(unittest.TestCase):
         self.assertProblem(lambda d: P(d, 'B')['conditions']['H'].update(set={'woofer': -1.25}), 'one decimal')
 
     def test_automation_only_for_gains(self):
-        self.assertProblem(lambda d: d['automation']['minidsp_2x4hd'].update(Rp=2), '"Rp" must be a gain setting')
+        self.assertProblem(lambda d: d['automation']['minidsp_2x4hd']['outputs'].update(Rp=2), '"Rp" must be a gain setting')
 
     def test_automation_unknown_device(self):
         self.assertProblem(lambda d: d['automation'].update(dsp_xyz={}), '"dsp_xyz" is not supported', 'by hand')
 
     def test_automation_output_used_twice(self):
-        self.assertProblem(lambda d: d['automation']['minidsp_2x4hd'].update(midtw=0), 'two settings use MiniDSP output 0')
+        self.assertProblem(lambda d: d['automation']['minidsp_2x4hd']['outputs'].update(midtw=0), 'two settings use MiniDSP output 0')
+
+    def test_automation_only_out1_and_out2(self):
+        self.assertProblem(lambda d: d['automation']['minidsp_2x4hd']['outputs'].update(midtw=3), 'output 0 or 1')
+
+    def test_filter_files_must_exist(self):
+        d = copy.deepcopy(GOOD)
+        self.assertEqual(kit.check(d, ROOT / 'examples/system-d'), [])
+        d['automation']['minidsp_2x4hd']['filters']['1'] = 'dsp/missing.txt'
+        self.assertTrue(any('dsp/missing.txt not found' in p for p in kit.check(d, ROOT / 'examples/system-d')))
+
+    def test_setup_and_server(self):
+        self.assertProblem(lambda d: d['setup'].append({'id': 'x', 'what': 'y', 'tool': 'drill'}), '"tool" can be')
+        self.assertProblem(lambda d: d.update(server='listening.example.org'), '"server" must be the web address')
 
     def test_by_hand_tenths_are_fine(self):
         # without automation a gain is just a number the operator types in: no 0.1 dB rule, no 0 dB rule

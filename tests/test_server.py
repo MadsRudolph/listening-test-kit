@@ -1,4 +1,4 @@
-"""Runs the Worker and form tests (tests/worker/, Node 20+), the browser tests (tests/browser/, need `npm install`
+"""Runs the control panel's tests (control-panel/tests), the Worker and form tests (tests/worker/, Node 20+), the browser tests (tests/browser/, need `npm install`
 and Chromium) and checks that web/src/plan.js is up to date."""
 import shutil
 import subprocess
@@ -21,6 +21,12 @@ class TestServer(unittest.TestCase):
     def test_worker(self):
         r = subprocess.run(['node', '--test', 'tests/worker/'], cwd=ROOT, capture_output=True, text=True, timeout=300)
         self.assertEqual(r.returncode, 0, r.stdout[-4000:] + r.stderr[-2000:])
+
+    def test_control_panel(self):
+        import sys
+        r = subprocess.run([sys.executable, '-m', 'unittest', 'discover', '-s', 'tests'], cwd=ROOT / 'control-panel',
+                           capture_output=True, text=True, timeout=300)
+        self.assertEqual(r.returncode, 0, r.stdout[-3000:] + r.stderr[-3000:])
 
     @unittest.skipUnless(shutil.which('node') and (ROOT / 'node_modules/playwright-core').exists(),
                          'browser tests need `npm install` (playwright-core) and Chromium')

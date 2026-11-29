@@ -43,8 +43,15 @@ export default {
  },
  "automation": {
   "minidsp_2x4hd": {
-   "woofer": 0,
-   "midtw": 1
+   "outputs": {
+    "woofer": 0,
+    "midtw": 1
+   },
+   "filters": {
+    "0": "dsp/MiniDSP_woofer_out1.txt",
+    "1": "dsp/MiniDSP_midtw_out2.txt"
+   },
+   "filter_biquads": 2
   }
  },
  "automated": {
@@ -333,6 +340,8 @@ export default {
    "kind": "rate",
    "title": "Part A",
    "intro": "Rate the loudspeaker as it is.",
+   "operator_note": "",
+   "auto": true,
    "enabled": true,
    "optional": false,
    "solo": "optional",
@@ -489,6 +498,8 @@ export default {
    "kind": "blind",
    "title": "Part B · woofer level",
    "intro": "The samples may sound different or the same. Judge each one on its own, then pick your favourite at the end.",
+   "operator_note": "",
+   "auto": true,
    "enabled": true,
    "optional": false,
    "solo": true,
@@ -674,6 +685,8 @@ export default {
    "id": "C",
    "kind": "blind",
    "title": "Part C · tweeter level",
+   "operator_note": "Swap Rp on the board, outside the room; the listeners stay seated. If it is already {value}, leave it.",
+   "auto": true,
    "enabled": true,
    "optional": true,
    "solo": false,
@@ -795,6 +808,8 @@ export default {
    "id": "D",
    "kind": "blind",
    "title": "Part D · vent",
+   "operator_note": "All listeners step out. Always pull the plug and refit it, even if nothing changes.",
+   "auto": false,
    "enabled": false,
    "optional": false,
    "solo": false,
@@ -876,5 +891,59 @@ export default {
    "answer_keys": []
   }
  ],
+ "setup": [
+  {
+   "id": "chain",
+   "what": "Signal chain: PC → USB → Schiit Modi → MiniDSP → amplifier → speaker",
+   "how": "Never connect the DAC straight to the amplifier: without the MiniDSP there is no crossover and the midrange gets the full bass. The output in the sidebar must say the Modi."
+  },
+  {
+   "id": "route",
+   "what": "MiniDSP routing, PEQ / Comp / FIR bypassed",
+   "how": "Input 1 (and 2) → Output 1 and Output 2 only; only Xover active. If Spotify is used, route <b>Input 1 and Input 2</b> to both outputs."
+  },
+  {
+   "id": "xover",
+   "what": "Output 2 holds the high-pass once",
+   "how": "Output 1 Xover → Advanced: delete everything, paste <code>MiniDSP_woofer_out1.txt</code>, Process. Output 2: paste <code>MiniDSP_midtw_out2.txt</code> <b>once</b> (exactly two biquads), and check the basic Xover page has no extra filter."
+  },
+  {
+   "id": "gains",
+   "what": "Out 1 −5.8 dB · Out 2 0 dB · invert off · delay 0",
+   "how": "Sample rate 96 kHz, then save the configuration. Amplifier tone controls flat, loudness off, balance centred."
+  },
+  {
+   "id": "tones",
+   "what": "Electrical check with the check tones, volume low",
+   "tool": "tones",
+   "how": "Read the AC voltage at both amplifier outputs with the speaker connected. <b>100 Hz</b>: ch 2 close to 0, only the woofer plays. <b>325 Hz</b>: ch 2 reads <b>0.5×</b> its 1 kHz voltage; <b>0.25× means the filter is doubled</b>. <b>1 kHz</b>: ch 1 close to 0, only the midrange plays (tweeter faintly). The other way round means the amplifier channels are swapped."
+  },
+  {
+   "id": "board",
+   "what": "Rp = 8.2 Ω · one vent open at 160 mm, the other plugged",
+   "how": "The 3.3 Ω resistor (≥ 5 W) and a screwdriver ready for Part C. Red to + on every driver."
+  },
+  {
+   "id": "level",
+   "what": "Level set with track 4, volume knob taped, never touched again",
+   "tool": "level",
+   "how": "Out 1 at −5.8 dB, play track 4, set a comfortably loud level at the middle seat (about 75–80 dB(A)). Tape the knob and write the setting on the operator sheet."
+  },
+  {
+   "id": "seats",
+   "what": "Three seats marked: Left, Middle (reference, on axis), Right",
+   "how": "Three questionnaires per session plus spares, pens, the phone-form QR. A session of three listeners takes about 35 min. The guide does not know the orders; agree the \"next\" signal."
+  }
+ ],
+ "server": "https://listening.madsrudolph.dev",
+ "do_not_change": [
+  "The amplifier volume",
+  "More than one thing at a time",
+  "The 325 Hz crossover frequency or its coefficients",
+  "MiniDSP PEQ / Comp / FIR (they stay bypassed)",
+  "The midrange filter parts",
+  "Polarity"
+ ],
+ "output_device": "Schiit Modi",
  "design_label": "D_R8"
 };

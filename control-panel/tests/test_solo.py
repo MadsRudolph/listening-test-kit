@@ -71,13 +71,13 @@ class SoloTestCase(unittest.TestCase):
 class TestPlan(SoloTestCase):
     def test_part_a_plays_the_design(self):
         for k in range(1, 5):
-            self.assertEqual(self.solo.plan(f'A{k}'), ([k - 1], f'a{k}', -5.8))
+            self.assertEqual(self.solo.plan(f'A{k}'), ([k - 1], f'a{k}', (-5.8, 0.0)))
 
     def test_part_b_follows_the_order(self):
         want = {'B1': 0.0, 'B2': -5.8, 'B3': -11.6, 'B4': -5.8}
         for item, g in want.items():
             tracks, cue, g1 = self.solo.plan(item)
-            self.assertEqual((tracks, cue, g1), ([1, 2], 'b' + item[1], g))
+            self.assertEqual((tracks, cue, g1), ([1, 2], 'b' + item[1], (g, 0.0)))
 
     def test_refuses_unknown_items_and_part_a_when_off(self):
         for bad in ('C1', 'B5', 'A0', '', None, 'B1; rm'):

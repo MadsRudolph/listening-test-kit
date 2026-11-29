@@ -351,7 +351,7 @@ li.ok .what { color: var(--muted); }
   <aside>
     <div class="brand">
       <div class="logo"><svg width="18" height="18"><use href="#i-spk"/></svg></div>
-      <div><b>Listening Test</b><small>System D · Group 10</small></div>
+      <div><b>Listening Test</b><small id="brandSub"></small></div>
     </div>
     <nav id="nav">
       <button data-v="setup"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg><span class="lab">Setup</span></button>
@@ -376,7 +376,7 @@ li.ok .what { color: var(--muted); }
       <div class="vhead"><h1>Before the first session</h1><span class="sp"></span>
         <div class="prog"><div class="bar"><div id="setupBar"></div></div><span id="setupCount"></span></div>
         <button class="btn ghost" id="setupReset">Untick all</button></div>
-      <p class="valid">Listening test = validation of the design. Anything changed because of it must be measured afterwards in the anechoic chamber (one S run).</p>
+      <p class="valid" id="validNote">A listening test validates the design: anything changed because of it has to be measured again afterwards.</p>
       <ul class="checks" id="checks"></ul>
     </section>
 
@@ -385,12 +385,12 @@ li.ok .what { color: var(--muted); }
       <div class="vhead">
         <div class="lstep"><span class="muted">Session</span>
           <div class="stepper"><button id="lMinus" aria-label="Previous session">−</button><input id="lNum" type="number" min="1" value="1" aria-label="Session number"><button id="lPlus" aria-label="Next session number">+</button></div>
-          <span class="faint">·</span><span id="stepCount" class="muted"></span><span class="faint" style="font-size:12.5px">· about 35 min for three listeners</span></div>
+          <span class="faint">·</span><span id="stepCount" class="muted"></span><span class="faint" style="font-size:12.5px" id="sessInfo"></span></div>
         <span class="sp"></span>
         <span id="rowInfo" class="sub mono"></span>
         <label class="switch" title="A voice announces each step (&quot;Part B. Sample one.&quot;) before the music. It never says the setting."><input type="checkbox" id="cues">Voice</label>
         <label class="switch" title="After each step: a voice asks for the rating, a countdown runs, then the next step plays by itself. Stops for any setting change until you click ✓ Set done."><input type="checkbox" id="autoRun">Auto</label>
-        <label class="switch" title="Vent open vs both plugged, with track 3. Not on the questionnaire yet."><input type="checkbox" id="partD">Part D</label>
+        <span id="extraParts" style="display:contents"></span>
         <button class="btn" id="lNext">Next session</button>
       </div>
       <div class="card hero">
@@ -419,17 +419,17 @@ li.ok .what { color: var(--muted); }
         <h2>Before you go in</h2>
         <ul class="soloreq">
           <li><b>MiniDSP over USB works:</b> Output view → Apply test gains automatically ticked → Check connection → Set design now. <span id="soloDsp"></span></li>
-          <li><b>Setup checklist done</b> (filters, electrical check, level taped). Rp 8.2 Ω, one vent open: Part C and D are not run solo.</li>
-          <li><b>The PC stays awake:</b> no suspend or screen lock, charger in. Internet on (the phone reaches the PC through listening.madsrudolph.dev). <span id="soloNet"></span></li>
+          <li><b>Setup checklist done</b>, the loudspeaker at the design. <span id="soloSkip"></span></li>
+          <li><b>The PC stays awake:</b> no suspend or screen lock, charger in. Internet on (the phone reaches the PC through <span class="soloHost"></span>). <span id="soloNet"></span></li>
         </ul>
-        <label class="switch"><input type="checkbox" id="soloPartA" checked> Include Part A (4 tracks, the design)</label>
+        <label class="switch" id="soloPartAL"><input type="checkbox" id="soloPartA" checked> <span id="soloPartAT"></span></label>
         <div style="margin-top:14px;display:flex;gap:10px;align-items:center"><button class="btn ok" id="soloStart">Start solo round</button><span class="sub" id="soloProb"></span></div>
-        <p class="sub" style="margin-top:12px">Part B gets a fresh random order of D, D, L, H, drawn by the server. Only this panel process knows it, and it never shows it: it sets Out 1 over USB before each sample (both outputs every time, and every sample starts 2.5 s after the tap, changed or not). The results page decodes the round afterwards (listener <span class="mono">&lt;n&gt;S</span>). Run a second round for a second, independent order.</p>
+        <p class="sub" style="margin-top:12px" id="soloExpl"></p>
       </div>
       <div class="card hero" id="soloLive" style="display:none">
         <div class="grp" id="soloRound"></div>
         <div style="display:flex;align-items:baseline;gap:18px;flex-wrap:wrap"><div><div class="sub">Code for the phone</div><div class="mono" id="soloCode" style="font-size:64px;font-weight:700;letter-spacing:.12em;line-height:1.1"></div></div>
-          <div class="sub" style="max-width:420px">On the phone: <b>listening.madsrudolph.dev</b> → "Solo: my phone runs the PC" → this code. Each listening page starts its excerpt by itself.</div></div>
+          <div class="sub" style="max-width:420px">On the phone: <b class="soloHost"></b> → "Solo: my phone runs the PC" → this code. Each listening page starts its excerpt by itself.</div></div>
         <div class="setnote" id="soloLink" style="margin-top:12px"></div>
         <div class="setnote" id="soloNow"></div>
         <div id="soloHist" class="sub mono" style="margin-top:10px"></div>
@@ -440,11 +440,10 @@ li.ok .what { color: var(--muted); }
     <section class="view" id="v-tracks">
       <div class="vhead"><h1>Test tracks</h1><span class="sp"></span><span class="sub">Saved as you type <span id="saveState" class="faint"></span></span></div>
       <div class="toolbar">
-        <button class="tbtn" id="bPartB"><span class="play"><svg width="14" height="14"><use href="#i-play"/></svg></span>Part B sample · 2 → 3 <kbd>B</kbd></button>
-        <button class="tbtn" id="bPartC"><span class="play"><svg width="14" height="14"><use href="#i-play"/></svg></span>Part C sample · 4 → 2 <kbd>C</kbd></button>
+        <span id="samplePlays" style="display:contents"></span>
         <label class="mini" style="margin-left:8px">Gap <input class="field num" id="gap" type="number" min="0" max="20" step="0.5" style="width:56px"> s</label>
         <span class="spc"></span>
-        <span class="faint" style="font-size:12px"><kbd>1</kbd>–<kbd>4</kbd> play · <kbd>Space</kbd> stop</span>
+        <span class="faint" style="font-size:12px"><kbd>1</kbd>–<kbd id="lastKey">4</kbd> play · <kbd>Space</kbd> stop</span>
         <button class="btn ghost" id="bReset">Reset to sheet</button>
       </div>
       <div class="colh"><span></span><span>Name</span><span>Source</span><span class="c4">File or link</span><span>Start</span><span>End</span><span>Length</span></div>
@@ -484,12 +483,12 @@ li.ok .what { color: var(--muted); }
     <section class="view" id="v-out">
       <div class="vhead"><h1>Output</h1></div>
       <div class="rows">
-        <div class="orow"><div class="l">MiniDSP gains<small>USB control through the open-source minidsp-rs CLI</small></div>
+        <div class="orow" id="dspRow"><div class="l">MiniDSP gains<small>USB control through the open-source minidsp-rs CLI</small></div>
           <div><label class="switch"><input type="checkbox" id="dspAuto"> Apply test gains automatically</label>
             <div class="sub" id="dspStatus" style="margin-top:8px"></div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" id="dspCheck">Check connection</button><button class="btn ghost" id="dspDesign">Set design now (Out 1 −5.8 / Out 2 0 dB)</button><button class="btn ghost" id="dspFilters">Load System D filters</button></div>
-            <div class="sub faint" style="margin-top:6px">Load System D filters writes the crossover from <code>data/dsp/MiniDSP_*.txt</code> (2 biquads per output), bypasses PEQ / FIR / compressor and crossover group 2, sets invert off, delay 0, unmute, routes Inputs 1+2 → Outputs 1+2 and ends at the design gains. Sample rate (96 kHz) and saving a preset are not covered: check those in the setup.</div>
-            <div class="sub" style="margin-top:8px">2x4 HD on USB to this PC. Before each guided step plays, the panel sets Output 1 to that step's level (L −11.6, D −5.8, H 0 dB) and Output 2 to 0 dB. It never touches the crossover, routing or anything else. If the gain cannot be set, the step does not play. Off = the old manual way (set Out 1 by hand, ✓ Set done).</div></div></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" id="dspCheck">Check connection</button><button class="btn ghost" id="dspDesign">Set design now</button><button class="btn ghost" id="dspFilters">Load the test's filters</button></div>
+            <div class="sub faint" style="margin-top:6px" id="dspFiltersNote">Load the test's filters writes the crossover files the test file names (<span id="dspFilterFiles"></span>), bypasses PEQ / FIR / compressor and crossover group 2, sets invert off, delay 0, unmute, routes Inputs 1+2 → Outputs 1+2 and ends at the design gains. Sample rate (96 kHz) and saving a preset are not covered: check those in the setup.</div>
+            <div class="sub" style="margin-top:8px">2x4 HD on USB to this PC. Before each guided step plays, the panel sets the outputs the test automates to that step's levels (<span id="dspLevels"></span>). It never touches the crossover, routing or anything else. If a gain cannot be set, the step does not play. Off = by hand (set the level yourself, ✓ Set done).</div></div></div>
         <div class="orow"><div class="l">System output<small>PipeWire default. Spotify and browsers always play here.</small></div>
           <div><div class="big" id="sinkInfo"></div><div class="sub" id="sinkSub" style="margin-top:4px"></div></div></div>
         <div class="orow"><div class="l">Panel output<small>Local files and check tones.</small></div>
@@ -526,11 +525,10 @@ li.ok .what { color: var(--muted); }
   <div class="right" id="tRight"></div>
 </footer>
 
-<div class="pop" id="pop"><h4>Do not change during the test</h4><ul>
-  <li>The amplifier volume</li><li>More than one thing at a time</li><li>The 325 Hz crossover frequency or its coefficients</li>
-  <li>MiniDSP PEQ / Comp / FIR (they stay bypassed)</li><li>The midrange filter parts</li><li>Polarity</li></ul></div>
+<div class="pop" id="pop"><h4>Do not change during the test</h4><ul id="dontList"></ul></div>
 <div class="toast" id="toast"></div>
 
+<script src="/panel_steps.js"></script>
 <script>
 'use strict';
 // ---------------- helpers ----------------
@@ -611,7 +609,7 @@ const STREAM_NOTES = `<p><b>Local files are the most controllable source.</b> Wi
       <b>Quiet</b> (about −23 LUFS, like the local excerpts), otherwise the local tracks play about 9 dB quieter.</li>
   <li><b>Crossfade, Automix and Equalizer off</b>; Spotify volume at <b>100 %</b>.</li>
   <li>Spotify plays <b>stereo</b>: the MiniDSP must route <b>Input 1 and Input 2</b> to both outputs.</li>
-  <li>Spotify and browsers play to the <b>system default output</b> (see Output): make it the Modi.</li>
+  <li>Spotify and browsers play to the <b>system default output</b> (see Output): make it the test's audio interface.</li>
   <li>Other players (Tidal, Qobuz in a browser): open the track in the player first; the panel plays whatever is loaded there.</li></ul>`;
 $('streamNotes').innerHTML = STREAM_NOTES; $('streamNotes2').innerHTML = STREAM_NOTES;
 
@@ -706,8 +704,10 @@ function renderTrackInfo() {
 $('gap').onchange = () => saveSettings({ gap: +$('gap').value });
 $('bReset').onclick = async () => { if (!confirm('Put all four tracks back to the vinyl excerpts from make_excerpts.py (90 s each)?')) return;
   const r = await api('/api/settings/reset_tracks', {}); S = r.settings; renderTracks(); };
-$('bPartB').onclick = () => playTracks([1, 2], 'Part B sample');
-$('bPartC').onclick = () => playTracks([3, 1], 'Part C sample');
+function renderSamplePlays() {       // one quick-play button per blind part: its tracks, with the gap
+  $('samplePlays').innerHTML = PanelSteps.samplePlays(PLAN, S).map(x => `<button class="tbtn" data-sp="${x.id}"><span class="play"><svg width="14" height="14"><use href="#i-play"/></svg></span>${esc(x.text)}${'pn'.includes(x.id.toLowerCase()) ? '' : ` <kbd>${x.id}</kbd>`}</button>`).join('');
+  $('samplePlays').querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { const x = PanelSteps.samplePlays(PLAN, S).find(y => y.id === b.dataset.sp); playTracks(x.play, `Part ${x.id} sample`); });
+}
 
 // ---------------- transport ----------------
 let lastMsg = '';
@@ -757,15 +757,15 @@ function renderNow() {
   // sidebar status
   const o = ST.output || {}, desc = o.default_desc || '?';
   const dev = ST.audio_device === 'auto' ? desc : ST.audio_device.replace(/^pipewire\//, '');
-  const modi = /modi|schiit/i.test(dev);
+  const modi = outputOk(dev);
   $('outDot').className = 'dot ' + (modi ? 'ok' : 'warn');
   $('outName').textContent = dev.replace(/\s*\(.*?\)\s*/g, ' ').replace(/Headphones \/ Line 1-2/, '').trim();
-  $('outSub').textContent = modi ? 'Output' : 'Not the Modi';
+  $('outSub').textContent = modi ? 'Output' : `Not the ${PLAN.output_device}`;
   $('mpvDot').className = 'dot ' + (ST.mpv_ok ? 'ok' : 'err'); $('mpvTxt').textContent = ST.mpv_ok ? 'Player ready' : 'Player restarting …';
   $('testPill').hidden = !ST.null_audio;
-  $('sinkInfo').innerHTML = `<span class="dot ${/modi|schiit/i.test(desc) ? 'ok' : 'warn'}"></span>${esc(desc)}`;
+  $('sinkInfo').innerHTML = `<span class="dot ${outputOk(desc) ? 'ok' : 'warn'}"></span>${esc(desc)}`;
   $('sinkSub').innerHTML = `System volume <span class="mono" style="color:var(--text)">${esc(o.default_volume)}</span>${o.default_mute ? ' · <span style="color:var(--err)">muted</span>' : ''}` +
-    (/modi|schiit/i.test(desc) ? '' : ' · on the day this must be the Schiit Modi');
+    (outputOk(desc) ? '' : ` · on the day this must be the ${PLAN.output_device}`);
   if (lib) document.querySelectorAll('#albTracks .tr2').forEach(r => r.classList.toggle('on', !!n.path && n.path.endsWith(r.dataset.rel)));
   if (lib && n.gain_note) $('libGain').textContent = 'Level ' + n.gain_note;
 }
@@ -775,75 +775,36 @@ async function poll() {
   setTimeout(poll, 250);
 }
 
-// ---------------- steps (one session = three listeners at once) ----------------
-const B_ORDER = { 1: 'DLDH', 2: 'HDLD', 3: 'DHLD', 4: 'LDHD', 5: 'DHDL', 6: 'DLHD' };   // operator sheet, section 4
-const GAIN = { L: '−11.6 dB', D: '−5.8 dB', H: '0 dB' };
-const GAIN_DB = { L: -11.6, D: -5.8, H: 0 };
-const DESIGN_GAINS = { output1: -5.8, output2: 0 };
-const CDESC = { L: 'bass −2 dB', D: 'the design', H: 'bass +2 dB' };
-const RP = { R8: '8.2 Ω', R3: '3.3 Ω' };
-const row = n => ((n - 1) % 6) + 1;
-const cOrder = n => (row(n) % 2 === 1 ? ['R8', 'R3'] : ['R3', 'R8']);
-const dOrder = n => (row(n) % 2 === 1 ? ['open', 'plugged'] : ['plugged', 'open']);   // Part D: odd rows open first
-const DESIGN = [['Out 1', '−5.8 dB'], ['Rp', '8.2 Ω'], ['Vent', '160 mm']];
-function steps(n) {
-  const B = B_ORDER[row(n)].split(''), C = cOrder(n), D = dOrder(n);
-  const s = [{ g: 'Prep', chip: '·', t: 'Before the session', set: { design: true, note: 'Out 2 0 dB, one vent open, the other plugged. These are the design settings for Part A.' }, dsp: DESIGN_GAINS, play: null,
-               after: `Seat three listeners: Left, Middle (reference seat, on axis, at the marked chair), Right. Each writes session ${n} and their seat on the sheet or phone form. No talking, no reactions, don't look at each other's answers.` }];
-  for (let k = 0; k < 4; k++) s.push({ g: 'A', chip: 'A' + (k + 1), t: `Part A · Track ${k + 1}`,
-    set: k === 0 ? { design: true, note: 'Check it is the design, nothing else.' } : { none: 'The design settings stay' },
-    dsp: DESIGN_GAINS, play: [k], cue: 'a' + (k + 1), after: 'The voice asks for the rating, then 40 s rating time. Auto continues by itself; without Auto, press Next.' });
-  let prev = 'D';
-  B.forEach((c, j) => {
-    s.push({ g: 'B', chip: c, t: `Part B · Sample ${j + 1}`,
-      set: c === prev ? { none: `Out 1 stays at ${GAIN[c]}`, badge: c, note: `Condition ${c}, ${CDESC[c]}.` }
-                      : { k: 'Out 1', v: GAIN[c], badge: c, note: `Condition ${c}, ${CDESC[c]}. MiniDSP Output 1 gain, now at ${GAIN[prev]}.`, change: true },
-      dsp: { output1: GAIN_DB[c], output2: 0 }, play: [1, 2], cue: 'b' + (j + 1), after: 'The voice asks for the rating, then 40 s rating time. Set the next Out 1 during it and click ✓ Set done.' });
-    prev = c;
-  });
-  s.push({ g: 'B', chip: 'undo', t: 'After Part B', set: prev === 'D' ? { none: 'Out 1 is already −5.8 dB' } : { k: 'Out 1', v: '−5.8 dB', note: 'Back to the design.', change: true },
-           dsp: DESIGN_GAINS, play: null, after: 'Then Next for Part C.' });
-  let rp = 'R8';
-  ['X', 'Y'].forEach((xy, j) => {
-    s.push({ g: 'C', chip: xy, t: `Part C · Sample ${xy}`,
-      set: { k: 'Rp', v: RP[C[j]], badge: C[j], change: true, note: `Swap Rp on the board, outside the room; the listeners stay seated. If it is already ${RP[C[j]]}, leave it.` },
-      dsp: DESIGN_GAINS, play: [3, 1], cue: 'c' + xy.toLowerCase(), after: `The voice asks for the rating of ${xy}, then 40 s rating time. Swap Rp for the next sample during it and click ✓ Set done.` });
-    rp = C[j];
-  });
-  s.push({ g: 'C', chip: 'undo', t: 'After Part C', set: rp === 'R8' ? { none: 'Rp is already 8.2 Ω, leave it' } : { k: 'Rp', v: '8.2 Ω', note: 'Back to the design.', change: true },
-           dsp: DESIGN_GAINS, play: null, after: S?.part_d ? 'Then Next for Part D.' : 'Then Next.' });
-  if (S?.part_d) {
-    D.forEach((v, j) => s.push({ g: 'D', chip: v === 'open' ? 'O' : 'P', t: `Part D · Sample ${j + 1}`,
-      set: { k: 'Vent', v: v === 'open' ? 'Open 160 mm' : 'Both plugged', badge: v === 'open' ? 'open' : 'plug', change: true, small: true,
-             note: 'All listeners step out. Always pull the plug and refit it, even if nothing changes.' },
-      dsp: DESIGN_GAINS, play: [2], cue: 'd' + (j + 1), after: 'Wait for the rating (Part D is not on the questionnaire yet: write it on the back of the sheet), then Next.' }));
-    s.push({ g: 'D', chip: 'undo', t: 'After Part D', set: D[1] === 'open' ? { none: 'One vent is already open at 160 mm' } : { k: 'Vent', v: 'Open 160 mm', small: true, note: 'Back to the design: one vent open, the other plugged.', change: true },
-             dsp: DESIGN_GAINS, play: null, after: 'Then Next.' });
-  }
-  s.push({ g: 'End', chip: 'end', t: 'Finish', set: { design: true, note: 'Check the design is back before the next session.' }, dsp: DESIGN_GAINS, play: null, endCue: true,
-    after: `Collect the three sheets. Grey line on page 2: session ${n}, Part B ${B.join(' ')}, Part C X = ${C[0]}, Y = ${C[1]}${S?.part_d ? `, Part D ${D.join(' then ')}` : ''}. Then Next session.` });
-  return s;
-}
+// ---------------- steps: the session script comes from the plan (panel_steps.js) ----------------
+let PLAN = null;
+const steps = n => PanelSteps.steps(PLAN, n, S);
+const DESIGN_GAINS_ = () => PanelSteps.gains(PLAN, PLAN.design);
+const partOf = id => PLAN.parts.find(p => p.id === id);
+const extraParts = () => PLAN.parts.filter(p => p.kind === 'blind' && !p.enabled);
+const isExtraOn = id => (S?.extra_parts || []).includes(id) || (id === 'D' && !!S?.part_d);
 function renderSteps() {
   if (!S) return;
   const n = Math.max(1, S.listener | 0), st = steps(n), cur = Math.min(S.step | 0, st.length - 1), x = st[cur];
-  $('lNum').value = n; $('partD').checked = !!S.part_d; $('cues').checked = S.cues !== false; $('autoRun').checked = S.auto !== false;
+  $('lNum').value = n; $('cues').checked = S.cues !== false; $('autoRun').checked = S.auto !== false;
+  extraParts().forEach(p => { const el = $('xp' + p.id); if (el) el.checked = isExtraOn(p.id); });
   $('stepCount').textContent = `Step ${cur + 1} of ${st.length}`;
-  $('hGroup').textContent = { Prep: 'Before the session', A: 'Part A · the design', B: 'Part B · woofer level', C: 'Part C · tweeter level', D: 'Part D · vent', End: 'End of the session' }[x.g];
+  const gp = partOf(x.g);
+  $('hGroup').textContent = x.g === 'Prep' ? 'Before the session' : x.g === 'End' ? 'End of the session'
+    : gp.kind === 'rate' ? `Part ${gp.id} · the design` : (gp.title || `Part ${gp.id}`);
   $('hName').textContent = x.t;
   const z = x.set; let h;
-  if (z.design) h = DESIGN.map(([k, v]) => `<span class="k">${k}</span><span class="v sm">${v}</span>`).join('<span class="sep">·</span>');
+  if (z.design) h = Object.keys(PLAN.design).map(k => `<span class="k">${esc(PanelSteps.label(PLAN, k))}</span><span class="v sm">${esc(PanelSteps.valueText(PLAN, k, PLAN.design[k]))}</span>`).join('<span class="sep">·</span>');
   else if (z.none) h = `<span class="v none">No change</span><span class="k">${esc(z.none)}</span>` + (z.badge ? `<span class="badge">${z.badge}</span>` : '');
-  else h = `<span class="k">${z.k}</span><span class="v${z.small ? ' sm' : ''}">${z.v}</span>` + (z.badge ? `<span class="badge">${z.badge}</span>` : '');
+  else h = `<span class="k">${esc(z.k)}</span><span class="v${z.small ? ' sm' : ''}">${esc(z.v)}</span>` + (z.badge ? `<span class="badge">${esc(z.badge)}</span>` : '');
   $('hSet').innerHTML = h;
   $('hNote').innerHTML = z.note ? `<span class="dot ${z.change ? 'warn' : ''}"></span><span>${esc(z.note)}</span>` : '';
-  $('hPlay').textContent = x.play ? x.play.map(k => 'Track ' + (k + 1)).join(' → ') : x.endCue ? 'Closing message' : 'Nothing to play';
+  $('hPlay').textContent = x.play ? x.play.map(k => PLAN.tracks[k].name).join(' → ') : x.endCue ? 'Closing message' : 'Nothing to play';
   $('hPlayT').textContent = x.play ? (S.cues !== false && x.cue ? 'Voice → ' : '') + x.play.map(k => S.tracks[k].label + (S.tracks[k].kind === 'stream' ? ' (stream)' : '')).join(' → ') : '';
   if (x.endCue) $('hPlayT').textContent = 'Voice: "The test is now finished. Thank you very much for taking part!"';
   $('hPlay').classList.toggle('muted', !x.play && !x.endCue);
   $('sPlay').disabled = !x.play && !x.endCue;
-  $('hAfter').textContent = S.minidsp_auto && x.g === 'B' && x.play
-    ? 'The voice asks for the rating, then 40 s rating time. The panel sets the next Out 1 over USB before the next sample plays; no ✓ Set done needed.'
+  $('hAfter').textContent = S.minidsp_auto && x.autoPart && x.play
+    ? `The voice asks for the rating, then ${RATE_S()} s rating time. The panel sets the next level over USB before the next sample plays; no ✓ Set done needed.`
     : x.after;
   renderDspNote();
   $('sPrev').disabled = cur === 0; $('sNext').disabled = cur === st.length - 1;
@@ -852,13 +813,12 @@ function renderSteps() {
   $('timeline').innerHTML = groups.map(g => `<div class="tgroup"><div class="tl">${g.g}</div><div class="tc">${g.items.map(k =>
     `<button class="chip ${k === cur ? 'cur' : k < cur ? 'done' : ''}" data-k="${k}" title="${esc(st[k].t)}">${k < cur ? '<svg width="12" height="12"><use href="#i-check"/></svg>' : st[k].chip === 'undo' ? '<svg width="13" height="13"><use href="#i-undo"/></svg>' : st[k].chip === 'end' ? '·' : esc(st[k].chip)}</button>`).join('')}</div></div>`).join('');
   $('timeline').querySelectorAll('[data-k]').forEach(b => b.onclick = () => setStep(+b.dataset.k));
-  const B = B_ORDER[row(n)].split(''), C = cOrder(n), D = dOrder(n);
-  $('rowInfo').textContent = `Row ${row(n)} · B ${B.join(' ')} · C ${C.join(' ')}${S.part_d ? ' · D ' + D.map(v => v[0].toUpperCase()).join(' ') : ''}`;
-  let t = `<table class="ord"><tr><th>Session</th><th>B1</th><th>B2</th><th>B3</th><th>B4</th><th>C X</th><th>C Y</th>${S.part_d ? '<th>D1</th><th>D2</th>' : ''}</tr>`;
-  for (let r = 1; r <= 6; r++) { const b = B_ORDER[r].split(''), c = cOrder(r), d = dOrder(r);
-    t += `<tr class="${r === row(n) ? 'me' : ''}"><td>${r}</td>${b.map(q => `<td>${q} ${GAIN[q]}</td>`).join('')}<td>${c[0]}</td><td>${c[1]}</td>${S.part_d ? `<td>${d[0]}</td><td>${d[1]}</td>` : ''}</tr>`; }
-  $('ordTable').innerHTML = t + '</table>';
-  $('ordLegend').textContent = 'L = Out 1 −11.6 dB · D = −5.8 dB (design) · H = 0 dB · R8 = Rp 8.2 Ω · R3 = Rp 3.3 Ω' + (S.part_d ? ' · Part D open = one vent open, plugged = both plugged' : '') + ' · session 7 uses row 1, 8 row 2, and so on.';
+  $('rowInfo').textContent = PanelSteps.rowInfo(PLAN, n, S);
+  const ot = PanelSteps.orderTable(PLAN, S);
+  const rowNow = ((n - 1) % ot.rows) + 1;
+  $('ordTable').innerHTML = `<table class="ord"><tr><th>Session</th>${ot.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr>` +
+    ot.body.map(r => `<tr class="${r.r === rowNow ? 'me' : ''}"><td>${r.r}</td>${r.cells.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('') + '</table>';
+  $('ordLegend').textContent = ot.legend.join(' · ') + (ot.rows > 1 ? ` · session ${ot.rows + 1} uses row 1, ${ot.rows + 2} row 2, and so on.` : '');
 }
 function setStep(k, keepAuto) { if (!keepAuto) cancelAuto(); S.step = k; renderSteps(); saveSettings({ step: k });
   if (!keepAuto) dspOnEnter(steps(S.listener)[k]); }       // auto-run restores the design itself when it pauses there
@@ -868,14 +828,22 @@ $('lPlus').onclick = () => setSession(S.listener + 1);
 $('lNum').onchange = () => setSession(+$('lNum').value);
 $('lNext').onclick = () => { if (confirm(`Start session ${S.listener + 1}? Check the design settings are back first.`)) setSession(S.listener + 1); };
 $('cues').onchange = async () => { S.cues = $('cues').checked; await saveSettings({ cues: S.cues }); };
-$('partD').onchange = async () => { S.part_d = $('partD').checked; await saveSettings({ part_d: S.part_d }); renderSteps(); };
+function renderExtraToggles() {       // parts the test switches off by default ("enabled": false) can be added here
+  $('extraParts').innerHTML = extraParts().map(p => `<label class="switch" title="${esc((p.title || 'Part ' + p.id) + (p.questions.length ? '' : '. Not on the questionnaire.'))}"><input type="checkbox" id="xp${p.id}" data-xp="${p.id}">Part ${p.id}</label>`).join('');
+  $('extraParts').querySelectorAll('[data-xp]').forEach(b => b.onchange = async () => {
+    const on = new Set((S.extra_parts || []).concat(S.part_d ? ['D'] : []));
+    b.checked ? on.add(b.dataset.xp) : on.delete(b.dataset.xp);
+    S.extra_parts = [...on]; S.part_d = on.has('D');
+    await saveSettings({ extra_parts: S.extra_parts, part_d: S.part_d }); renderSteps();
+  });
+}
 // ---------------- solo round (the listener's phone drives the panel) ----------------
 let SOLO = null;
 async function pollSolo() {
   try { SOLO = await api('/api/solo'); renderSolo(); } catch (e) {}
   setTimeout(pollSolo, view === 'solo' || SOLO?.active ? 1000 : 4000);
 }
-const ITEM_NAME = { A1: 'Part A · track 1', A2: 'Part A · track 2', A3: 'Part A · track 3', A4: 'Part A · track 4', B1: 'Part B · sample 1', B2: 'Part B · sample 2', B3: 'Part B · sample 3', B4: 'Part B · sample 4', T1: 'Tune · track 1', T2: 'Tune · track 2', T3: 'Tune · track 3', T4: 'Tune · track 4', gain: 'Tune · gain set by hand' };
+let ITEM_NAME = {};
 function renderSolo() {
   const x = SOLO; if (!x) return;
   $('soloIdle').style.display = x.active ? 'none' : '';
@@ -919,7 +887,7 @@ $('soloEnd').onclick = async () => {
 // gains; if that fails, the step does NOT play. Steps without music (Prep, After Part B/C/D, Finish)
 // put the design back when they are entered. Off: nothing is sent and the operator sets Out 1 by hand.
 let DSP_BUSY = false, DSP_ERR = '';
-const dspHandles = x => !!(S?.minidsp_auto && x && x.set && x.set.k === 'Out 1');   // the panel sets it, no ✓ Set done
+const dspHandles = x => !!(S?.minidsp_auto && x && x.set && x.set.auto);          // the panel sets it, no ✓ Set done
 const needsManualSet = x => needsSet(x) && !dspHandles(x);
 const sameGains = (a, b) => !!(a && b && a.output1 === b.output1 && a.output2 === b.output2);
 async function applyDsp(g) {
@@ -942,7 +910,7 @@ function renderDspNote() {
     h = DSP_BUSY ? '<span class="dot warn"></span><span>Setting the MiniDSP over USB …</span>'
       : DSP_ERR ? `<span class="dot err"></span><span style="color:var(--err)"><b>MiniDSP not set:</b> ${esc(DSP_ERR)}. Fix it (Output view) or turn automatic gains off and set Out 1 by hand.</span>`
       : d.available === false && !d.null_audio ? '<span class="dot err"></span><span style="color:var(--err)">MiniDSP automatic gains are on, but the minidsp CLI is missing: steps will not play.</span>'
-      : `<span class="dot ok"></span><span>MiniDSP over USB: ${x.play ? 'set to' : 'back to'} Out 1 ${dB(x.dsp.output1)}, Out 2 ${dB(x.dsp.output2)} ${x.play ? 'before this step plays' : 'when this step opens'}${d.null_audio ? ' (simulated in test mode)' : ''}.</span>`;
+      : `<span class="dot ok"></span><span>MiniDSP over USB: ${x.play ? 'set to' : 'back to'} ${gainsText(x.dsp)} ${x.play ? 'before this step plays' : 'when this step opens'}${d.null_audio ? ' (simulated in test mode)' : ''}.</span>`;
   }
   if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
 }
@@ -951,7 +919,7 @@ async function playStep() {
   if (x && x.endCue) { cancelAuto(); playEnd(); return; }
   if (!x || !x.play) return;
   if (DSP_BUSY) { toast('MiniDSP is still being set, wait a moment.'); return; }
-  if (S.minidsp_auto && !(await applyDsp(x.dsp || DESIGN_GAINS))) {   // unknown gain: never play
+  if (S.minidsp_auto && x.dsp && !(await applyDsp(x.dsp))) {           // unknown gain: never play
     cancelAuto(); toast('Not played: the MiniDSP gain could not be set. ' + DSP_ERR); return;
   }
   const voice = S.cues !== false && x.cue;
@@ -970,7 +938,7 @@ let AUTO = null;
 const RATE_S = () => +(S?.rate_secs || 40);
 const nextOf = a => steps(a.session)[a.step + 1];
 const needsSet = x => !!(x && x.play && x.set && x.set.change);
-const autoPlayable = x => !!(x && x.play && x.g !== 'D');
+const autoPlayable = x => !!(x && x.play && !x.noAuto);              // e.g. a part where the listeners step out
 function cancelAuto() { if (AUTO) { AUTO = null; renderAuto(); } }
 function autoTick() {
   if (!AUTO) return;
@@ -1023,24 +991,16 @@ $('sPrev').onclick = () => setStep(Math.max(0, S.step - 1));
 $('sNext').onclick = () => setStep(Math.min(steps(S.listener).length - 1, S.step + 1));
 
 // ---------------- setup checklist (ticks remembered in this browser) ----------------
-const CHECKS = [
-  ['chain', 'Signal chain: PC → USB → Schiit Modi → MiniDSP → amplifier → speaker',
-   'Never connect the DAC straight to the amplifier: without the MiniDSP there is no crossover and the midrange gets the full bass. The output in the sidebar must say the Modi.'],
-  ['route', 'MiniDSP routing, PEQ / Comp / FIR bypassed',
-   'Input 1 (and 2) → Output 1 and Output 2 only; only Xover active. If Spotify is used, route <b>Input 1 and Input 2</b> to both outputs.'],
-  ['xover', 'Output 2 holds the high-pass once',
-   'Output 1 Xover → Advanced: delete everything, paste <code>MiniDSP_woofer_out1.txt</code>, Process. Output 2: paste <code>MiniDSP_midtw_out2.txt</code> <b>once</b> (exactly two biquads), and check the basic Xover page has no extra filter.'],
-  ['gains', 'Out 1 −5.8 dB · Out 2 0 dB · invert off · delay 0',
-   'Sample rate 96 kHz, then save the configuration. Amplifier tone controls flat, loudness off, balance centred.'],
-  ['tones', 'Electrical check with the check tones, volume low',
-   'Read the AC voltage at both amplifier outputs with the speaker connected. <b>100 Hz</b>: ch 2 close to 0, only the woofer plays. <b>325 Hz</b>: ch 2 reads <b>0.5×</b> its 1 kHz voltage; <b>0.25× means the filter is doubled</b>. <b>1 kHz</b>: ch 1 close to 0, only the midrange plays (tweeter faintly). The other way round means the amplifier channels are swapped.', 'tones'],
-  ['board', 'Rp = 8.2 Ω · one vent open at 160 mm, the other plugged',
-   'The 3.3 Ω resistor (≥ 5 W) and a screwdriver ready for Part C. Red to + on every driver.'],
-  ['level', 'Level set with track 4, volume knob taped, never touched again',
-   'Out 1 at −5.8 dB, play track 4, set a comfortably loud level at the middle seat (about 75–80 dB(A)). Tape the knob and write the setting on the operator sheet.', 'level'],
-  ['seats', 'Three seats marked: Left, Middle (reference, on axis), Right',
-   'Three questionnaires per session plus spares, pens, the phone-form QR. A session of three listeners takes about 35 min. The guide does not know the orders; agree the "next" signal.'],
-];
+// From the test file's "setup" list; a short general list when it has none.
+let CHECKS = [];
+function setupChecks() {
+  if (PLAN.setup && PLAN.setup.length) return PLAN.setup.map(c => [c.id, c.what, c.how || '', c.tool]);
+  const d = Object.keys(PLAN.design).map(k => `${PanelSteps.label(PLAN, k)} ${PanelSteps.valueText(PLAN, k, PLAN.design[k])}`).join(' · ');
+  return [['design', 'The loudspeaker at the design: ' + d, 'Every condition starts from these settings.'],
+    ['tones', 'Electrical check with the check tones, volume low', 'Play each tone and check which drivers play.', 'tones'],
+    ['level', 'Level set, volume knob taped, never touched again', 'Play the loudest track and set a comfortably loud level at the reference seat.', 'level'],
+    ['seats', 'Seats marked: ' + PLAN.sessions.seats.map(x => x.label).join(', '), 'Questionnaires or the phone-form QR, pens. The guide does not know the orders.']];
+}
 const loadTicks = () => { try { return JSON.parse(store.get('setup-ticks', '{}')) || {}; } catch (e) { return {}; } };
 function renderChecks() {
   const t = loadTicks();
@@ -1048,13 +1008,13 @@ function renderChecks() {
     <li class="${t[id] ? 'ok' : ''}"><button class="ck" data-id="${id}" role="checkbox" aria-checked="${!!t[id]}" aria-label="${esc(what)}"><svg width="14" height="14"><use href="#i-check"/></svg></button>
       <div><div class="what">${esc(what)}</div><div class="how">${how}</div>
       ${extra === 'tones' ? `<div class="btns"><button class="btn pillb" data-tone="100">${ICON('play')}100 Hz</button><button class="btn pillb" data-tone="325">${ICON('play')}325 Hz</button><button class="btn pillb" data-tone="1000">${ICON('play')}1 kHz</button><button class="btn pillb ghost" data-stop>${ICON('stop')}Stop</button><span class="faint" style="align-self:center;font-size:12px">−12 dBFS · loops until Stop</span></div>` : ''}
-      ${extra === 'level' ? `<div class="btns"><button class="btn pillb" data-t4>${ICON('play')}Track 4</button><button class="btn pillb ghost" data-stop>${ICON('stop')}Stop</button></div>` : ''}</div></li>`).join('');
+      ${extra === 'level' ? `<div class="btns"><button class="btn pillb" data-t4>${ICON('play')}${esc(PLAN.tracks[levelTrack()].name)}</button><button class="btn pillb ghost" data-stop>${ICON('stop')}Stop</button></div>` : ''}</div></li>`).join('');
   const done = CHECKS.filter(c => t[c[0]]).length;
   $('setupCount').textContent = `${done} of ${CHECKS.length}`; $('setupBar').style.width = (100 * done / CHECKS.length) + '%';
   $('checks').querySelectorAll('[data-id]').forEach(b => b.onclick = () => { const t = loadTicks(); t[b.dataset.id] = !t[b.dataset.id]; store.set('setup-ticks', JSON.stringify(t)); renderChecks(); });
   $('checks').querySelectorAll('[data-tone]').forEach(b => b.onclick = () => api('/api/tone', { hz: b.dataset.tone }));
   $('checks').querySelectorAll('[data-stop]').forEach(b => b.onclick = () => api('/api/stop', {}));
-  $('checks').querySelectorAll('[data-t4]').forEach(b => b.onclick = () => playTracks([3]));
+  $('checks').querySelectorAll('[data-t4]').forEach(b => b.onclick = () => playTracks([levelTrack()]));
 }
 $('setupReset').onclick = () => { if (confirm('Untick every item?')) { store.set('setup-ticks', '{}'); renderChecks(); } };
 
@@ -1142,11 +1102,15 @@ $('dspAuto').onchange = async () => {
   renderSteps(); renderAuto(); renderMiniDsp();
 };
 const dB = v => (v === 0 ? '0' : (v < 0 ? '−' : '+') + Math.abs(v)) + ' dB';
+const gainsText = g => [g && g.output1 != null ? `Out 1 ${dB(g.output1)}` : '', g && g.output2 != null ? `Out 2 ${dB(g.output2)}` : ''].filter(Boolean).join(', ');
+// The test file may name its audio interface ("output_device"); any of its words in the device name counts.
+const outputOk = name => !PLAN.output_device || PLAN.output_device.split(/\s+/).some(w => w.length > 2 && name.toLowerCase().includes(w.toLowerCase()));
+const levelTrack = () => PLAN.tracks.length - 1;       // the level is set with the last track (System D: track 4, full band)
 function renderMiniDsp() {
   if (!S || !$('dspAuto')) return;
   if (document.activeElement !== $('dspAuto')) $('dspAuto').checked = !!S.minidsp_auto;
   const d = ST?.minidsp || {}, g = d.last_gains;
-  const last = g ? `Last set${d.simulated ? ' (simulated)' : ''}: Out 1 ${dB(g.output1)}, Out 2 ${dB(g.output2)}` : 'Gains not set by the panel yet (unknown)';
+  const last = g ? `Last set${d.simulated ? ' (simulated)' : ''}: ${gainsText(g)}` : 'Gains not set by the panel yet (unknown)';
   let h;
   if (d.null_audio) h = `<span class="dot"></span>Silent test mode: commands are <b>simulated</b>, nothing is sent to the MiniDSP. ${esc(last)}.`;
   else if (!d.available) h = `<span class="dot err"></span><b>minidsp CLI not found.</b> Install minidsp-rs (see README), then restart the panel.`;
@@ -1163,18 +1127,18 @@ $('dspCheck').onclick = async () => {
   finally { DSP_BUSY = false; renderMiniDsp(); }
 };
 $('dspFilters').onclick = async () => {
-  if (!confirm('Load the System D crossover into the MiniDSP 2x4 HD?\n\nTurn the amplifier down first. This overwrites the crossover, PEQ, FIR, compressor and routing on Outputs 1 and 2 and ends at Out 1 −5.8 dB / Out 2 0 dB.')) return;
+  if (!confirm(`Load the test's crossover into the MiniDSP 2x4 HD?\n\nTurn the amplifier down first. This overwrites the crossover, PEQ, FIR, compressor and routing on Outputs 1 and 2 and ends at the design (${gainsText(DESIGN_GAINS_())}).`)) return;
   cancelAuto(); api('/api/stop', {});
   DSP_BUSY = true; renderMiniDsp();
   try {
     const r = await api('/api/dsp/filters', {});
-    toast(r.filters?.simulated ? 'Filters load simulated (test mode): nothing sent.' : 'System D filters loaded. Check with a quick listen at low volume.', true);
+    toast(r.filters?.simulated ? 'Filters load simulated (test mode): nothing sent.' : 'Filters loaded. Check with a quick listen at low volume.', true);
   } catch (e) {}
   finally { DSP_BUSY = false; renderMiniDsp(); }
 };
 $('dspDesign').onclick = async () => {
   if (!S.minidsp_auto) { toast('Turn on "Apply test gains automatically" first.'); return; }
-  if (await applyDsp(DESIGN_GAINS)) toast('MiniDSP set to the design: Out 1 −5.8 dB, Out 2 0 dB.', true);
+  if (await applyDsp(DESIGN_GAINS_())) toast(`MiniDSP set to the design: ${gainsText(DESIGN_GAINS_())}.`, true);
 };
 
 // ---------------- keyboard ----------------
@@ -1184,17 +1148,51 @@ document.addEventListener('keydown', e => {
   if (tag === 'input' || tag === 'select' || tag === 'textarea') { if (e.key === 'Escape') e.target.blur(); return; }
   const k = e.key.toLowerCase();
   if (k === ' ' || k === 'escape') { e.preventDefault(); $('pop').classList.remove('on'); cancelAuto(); api('/api/stop', {}); }
-  else if ('1234'.includes(k) && k.length === 1) { e.preventDefault(); playTracks([+k - 1]); }
-  else if (k === 'b') playTracks([1, 2], 'Part B sample');
-  else if (k === 'c') playTracks([3, 1], 'Part C sample');
+  else if (/^[1-9]$/.test(k) && +k <= PLAN.tracks.length) { e.preventDefault(); playTracks([+k - 1]); }
+  else if (!'pn'.includes(k) && PanelSteps.samplePlays(PLAN, S).some(x => x.id.toLowerCase() === k)) {
+    const x = PanelSteps.samplePlays(PLAN, S).find(y => y.id.toLowerCase() === k); playTracks(x.play, `Part ${x.id} sample`); }
   else if (view === 'steps' && k === 'p') playStep();
   else if (view === 'steps' && k === 'n') $('sNext').click();
 });
 
 // ---------------- start ----------------
+// Everything the page says about the test itself.
+function applyPlan() {
+  const t = PLAN.test;
+  document.title = `${t.title} · control panel`;
+  $('brandSub').textContent = [t.title, t.group].filter(Boolean).join(' · ');
+  const seats = PLAN.sessions.seats.length;
+  $('sessInfo').textContent = `· ${seats} listener${seats === 1 ? '' : 's'} per session`;
+  $('dontList').innerHTML = (PLAN.do_not_change && PLAN.do_not_change.length ? PLAN.do_not_change
+    : ['The amplifier volume', 'More than one setting at a time', 'Anything outside the settings the test varies']).map(x => `<li>${esc(x)}</li>`).join('');
+  const host = (PLAN.server || 'the phone-form server').replace(/^https?:\/\//, '');
+  document.querySelectorAll('.soloHost').forEach(e => { e.textContent = host; });
+  const rate = PLAN.parts.find(p => p.kind === 'rate' && p.enabled && p.solo !== false);
+  $('soloPartAL').style.display = rate ? '' : 'none';
+  if (rate) $('soloPartAT').textContent = `Include Part ${rate.id} (${rate.items.length} tracks, the design)`;
+  const soloB = PLAN.parts.filter(p => p.kind === 'blind' && p.enabled && p.solo === true);
+  const skip = PLAN.parts.filter(p => p.kind === 'blind' && p.enabled && p.solo !== true).map(p => `Part ${p.id}`);
+  $('soloSkip').textContent = skip.length ? `${skip.join(' and ')} ${skip.length === 1 ? 'is' : 'are'} not run solo (a change by hand needs someone outside).` : '';
+  $('soloExpl').textContent = soloB.map(p => `Part ${p.id} gets a fresh random order of ${p.samples.join(', ')}, drawn by the server.`).join(' ') +
+    ' Only this panel process knows it, and it never shows it: it sets the levels over USB before each sample (every output every time, and every sample starts 2.5 s after the tap, changed or not). The results page decodes the round afterwards (listener <n>S). Run a second round for a second, independent order.';
+  const md = (PLAN.automation || {}).minidsp_2x4hd;
+  $('dspRow').style.display = md ? '' : 'none';
+  if (md) {
+    const files = Object.entries(md.filters || {});
+    $('dspFilters').style.display = $('dspFiltersNote').style.display = files.length ? '' : 'none';
+    $('dspFilterFiles').textContent = files.map(([o, f]) => `Out ${+o + 1}: ${f}`).join(', ') + (md.filter_biquads ? `, ${md.filter_biquads} biquads each` : '');
+    $('dspLevels').textContent = Object.entries(md.outputs).map(([k, o]) => `Out ${o + 1} = ${PanelSteps.label(PLAN, k)}`).join(', ');
+    $('dspDesign').textContent = `Set design now (${gainsText(DESIGN_GAINS_())})`;
+  }
+  $('lastKey').textContent = PLAN.tracks.length;
+  ITEM_NAME = PanelSteps.itemNames(PLAN);
+  CHECKS = setupChecks();
+}
+
 (async () => {
+  try { PLAN = await api('/api/plan'); applyPlan(); } catch (e) { toast('Could not load the test plan: ' + e.message); return; }
   renderChecks();
-  try { await loadLibrary(); await loadSettings(); } catch (e) { toast('Could not load settings: ' + e.message); }
+  try { await loadLibrary(); await loadSettings(); renderExtraToggles(); renderSamplePlays(); renderSteps(); } catch (e) { toast('Could not load settings: ' + e.message); }
   show(view);
   pollPlayers();
   poll();

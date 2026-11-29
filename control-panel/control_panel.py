@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""Listening-test control panel (34870, Group 10, System D).
+"""Listening-test control panel: the operator's side of the listening-test kit.
 
-    python3 control_panel.py              # start, opens http://127.0.0.1:8771 in the browser
-    python3 control_panel.py --test       # silent: mpv plays to a null output (nothing is heard)
+    python3 control_panel.py                                  # the System D example test
+    python3 control_panel.py --test-file ../examples/x/test.json
+    python3 control_panel.py --test                           # silent: mpv plays to a null output (nothing is heard)
+
+Everything about the test itself (tracks, parts, hidden orders, settings, the optional MiniDSP automation)
+comes from the test definition file, expanded by the kit (../kit) into a plan.
 
 One local web page controls:
-  * the four test tracks (start, length, fades, loudness match to -23 LUFS, dual mono), from a local FLAC
+  * the test tracks (start, length, fades, loudness match to -23 LUFS, dual mono), from a local FLAC
     or from a streaming player (Spotify, Tidal, Qobuz in a browser ...) over MPRIS,
-  * the procedure for each session of three listeners (Part A, B, C with the blind orders from the operator sheet),
+  * the procedure for each session (every part, with the blind orders from the plan),
   * the vinyl library (albums in order, pause, seek, next/previous),
   * other media players (play/pause/next) and the audio output.
 
@@ -22,39 +26,72 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 HTML_FILE = HERE / 'panel.html'
+STEPS_JS = HERE / 'panel_steps.js'
+sys.path.insert(0, str(HERE.parent))
+import kit  # noqa: E402  (the test-definition engine, ../kit)
 
-# Where the vinyl rips may be, in order of preference (the first that exists wins; a folder set in the
-# page overrides this). The USB stick is local, so it is tried before the network share.
-LIBRARY_CANDIDATES = [
-    '/run/media/mads/USB DISK/34870_G10_ListeningTest_2026-11-18/5_Vinyl',
-    str(Path.home() / 'Music/Vinyl'),
-    '/mnt/homeserver/media/music/Vinyl',
-]
-# The three check tones for the electrical check (operator sheet): repo copy first, then the USB stick.
-TONE_DIRS = [str(HERE.parent / 'check_tones'),
-             '/run/media/mads/USB DISK/34870_G10_ListeningTest_2026-11-18/3_Check_tones']
+DEFAULT_TEST = HERE.parent / 'examples' / 'system-d' / 'test.json'
+
+# Where the music library may be, in order of preference (the first that exists wins; a folder set in the
+# page overrides this).
+LIBRARY_CANDIDATES = [str(Path.home() / 'Music' / 'Listening test'), str(Path.home() / 'Music')]
+# The three check tones for the electrical check: the copy next to the kit.
+TONE_DIRS = [str(HERE.parent / 'check_tones')]
 TONES = {'100': 'tone_0100Hz_-12dBFS.wav', '325': 'tone_0325Hz_-12dBFS.wav', '1000': 'tone_1000Hz_-12dBFS.wav'}
 AUDIO_EXT = ('.flac', '.wav', '.mp3', '.m4a', '.ogg', '.opus', '.aiff', '.aif')
 MONO_PAN = 'pan=stereo|c0=0.5*c0+0.5*c1|c1=0.5*c0+0.5*c1'      # left = right = (L+R)/2, as make_excerpts.py
 
-# The four excerpts from make_excerpts.py (relative to the library folder). Length 90 s each.
-DEFAULT_TRACKS = [
-    dict(label='Female voice', source='Fugees/The Score (1996) [Vinyl]/1-03 - Ready or Not.flac', start=60),
-    dict(label='Male voice', source='Michael Bublé/Christmas (2014) [Vinyl]/08 - Have Yourself a Merry Little Christmas.flac', start=25),
-    dict(label='Bass', source='Miles Davis/Kind of Blue (1987) [Vinyl]/01 - So What.flac', start=32),
-    dict(label='Full band', source='Electric Light Orchestra/Out of the Blue (1977) [Vinyl]/1-01 - Turn to Stone.flac', start=40),
-]
-for _t in DEFAULT_TRACKS:
-    _t.update(kind='local', length=90.0, player='org.mpris.MediaPlayer2.spotify', uri='', title='', alts=[])
+# Default track rows, filled from the plan by use_plan() (the operator can change them in the Tracks view).
+DEFAULT_TRACKS = []
 SONG_FIELDS = ('kind', 'source', 'player', 'uri', 'title', 'start', 'length')   # what an alternative song remembers
 
 DEFAULT_SETTINGS = dict(
     tracks=DEFAULT_TRACKS, gap=2.0, target_lufs=-23.0, fade=0.5, library_dir='', audio_device='auto',
-    listener=1, step=0, lib_mono=True, lib_match=True, lib_offset=0.0, part_d=False, minidsp_auto=False)
+    listener=1, step=0, lib_mono=True, lib_match=True, lib_offset=0.0, part_d=False, extra_parts=[], minidsp_auto=False,
+    track_ids=[])        # extra_parts: parts the test switches off by default ("enabled": false) that the operator turned on
 
 MPRIS_PREFIX = 'org.mpris.MediaPlayer2.'
 MPRIS_PATH = '/org/mpris/MediaPlayer2'
 PLAYER_IFACE = 'org.mpris.MediaPlayer2.Player'
+
+
+PLAN, TEST_FILE = None, None
+
+
+def _cap(t):
+    return t[:1].upper() + t[1:]
+
+
+def use_plan(path=None):
+    """Load the test definition, expand it, and set everything that depends on it. Raises kit.DefinitionError."""
+    global PLAN, TEST_FILE
+    TEST_FILE = Path(path or DEFAULT_TEST).resolve()
+    PLAN = kit.build(kit.load(TEST_FILE), TEST_FILE.parent)
+    DEFAULT_TRACKS[:] = [dict(label=_cap((t.get('about') or t['name']).split('·')[-1].strip()), source=t.get('file', ''),
+                              start=float(t.get('start', 0)), length=float(t.get('length', 90)),
+                              kind='local' if t.get('file') else 'stream', player='org.mpris.MediaPlayer2.spotify',
+                              uri=t.get('spotify', ''), title=t.get('title', ''), alts=[]) for t in PLAN['tracks']]
+    DEFAULT_SETTINGS['tracks'] = DEFAULT_TRACKS
+    DEFAULT_SETTINGS['gap'] = float(PLAN['sessions'].get('gap_seconds', 2.0))
+    DEFAULT_SETTINGS['rate_secs'] = PLAN['sessions'].get('rating_seconds', 40)
+    MiniDSPControl.configure(PLAN, TEST_FILE.parent)
+    SoloLink.BASE = os.environ.get('LISTENING_BASE') or PLAN.get('server') or ''
+    return PLAN
+
+
+def minidsp_outputs(plan):
+    """{MiniDSP output index: setting name} for the settings the MiniDSP sets (empty without automation)."""
+    return {i: n for n, i in plan['automation'].get('minidsp_2x4hd', {}).get('outputs', {}).items()}
+
+
+def condition_gains(plan, settings):
+    """(Out 1, Out 2) gains for a full set of settings; None for an output the MiniDSP does not set."""
+    o = minidsp_outputs(plan)
+    return tuple(float(settings[o[i]]) if i in o else None for i in (0, 1))
+
+
+def gains_text(g1, g2):
+    return ', '.join(f'Out {i} {g:g} dB' for i, g in ((1, g1), (2, g2)) if g is not None) or 'nothing (no automated output)'
 
 
 def log(*a):
@@ -115,20 +152,39 @@ class MiniDSPError(RuntimeError):
 class MiniDSPControl:
     """Sets the two output gains of the MiniDSP 2x4 HD over USB with the open-source minidsp-rs CLI.
 
-    set_gains() writes only the output gains: Output 1 (woofer) to one of the three listening-test
-    levels, Output 2 (mid + tweeter) to 0 dB. load_filters() is a separate, explicit operator action
-    that writes the System D crossover from examples/system-d/dsp/MiniDSP_*.txt (the same files the operator
-    pastes into the plugin's Xover -> Advanced page) plus the operator-sheet settings around it.
+    set_gains() writes only the output gains, and only values the test's plan uses (the design and its
+    conditions). load_filters() is a separate, explicit operator action that writes the crossover files the
+    test names (the same files the operator pastes into the plugin's Xover -> Advanced page) plus the
+    settings around it.
     In silent test mode (--test) nothing is sent: the commands are only logged and remembered as
     "simulated".
     minidsp-rs cannot read gains back from the device, so last_gains is what this panel last sent.
     """
     USB_ID = '2752:0011'                       # miniDSP vendor id : 2x4 HD product id
-    OUTPUT1_GAINS = (-11.6, -5.8, 0.0)          # L, D (design), H
-    OUTPUT2_GAIN = 0.0
     TIMEOUT = 10
-    DSP_DIR = HERE.parent / 'examples' / 'system-d' / 'dsp'
-    FILTER_FILES = {0: 'MiniDSP_woofer_out1.txt', 1: 'MiniDSP_midtw_out2.txt'}   # output index -> file
+    # Set from the plan by configure(): the only gains a test step may send, the by-hand (tune) ranges,
+    # the design and the crossover files. Without automation in the test they are empty and nothing is sent.
+    OUTPUT1_GAINS = ()
+    OUTPUT2_GAINS = ()
+    MANUAL_RANGE = ((0.0, 0.0), (0.0, 0.0))
+    DESIGN = (None, None)
+    DSP_DIR = HERE
+    FILTER_FILES = {}                                 # output index -> file, relative to DSP_DIR
+    FILTER_BIQUADS = None                             # biquads expected per file (None: 1 to 4)
+
+    @classmethod
+    def configure(cls, plan, base):
+        outs = minidsp_outputs(plan)
+        sets = [plan['design']] + [c['settings'] for p in plan['parts'] if p['kind'] == 'blind' for c in p['conditions'].values()]
+        vals = lambda i: tuple(sorted({float(st[outs[i]]) for st in sets})) if i in outs else ()
+        cls.OUTPUT1_GAINS, cls.OUTPUT2_GAINS = vals(0), vals(1)
+        rng = lambda i: tuple(float(x) for x in plan['settings'][outs[i]]['range']) if i in outs else (0.0, 0.0)
+        cls.MANUAL_RANGE = (rng(0), rng(1))
+        cls.DESIGN = condition_gains(plan, plan['design'])
+        files = {int(k): Path(base) / v for k, v in plan['automation'].get('minidsp_2x4hd', {}).get('filters', {}).items()}
+        cls.DSP_DIR = Path(os.path.commonpath([str(f.parent) for f in files.values()])) if files else Path(base)
+        cls.FILTER_FILES = {k: os.path.relpath(f, cls.DSP_DIR) for k, f in sorted(files.items())}
+        cls.FILTER_BIQUADS = plan['automation'].get('minidsp_2x4hd', {}).get('filter_biquads')
 
     def __init__(self, null_audio=False, exe_name='minidsp'):
         self.null_audio = null_audio
@@ -150,20 +206,27 @@ class MiniDSPControl:
 
     @classmethod
     def validate(cls, output1, output2):
-        """Return (output1, output2) as floats, or raise ValueError for anything but the test levels."""
-        try:
-            g1, g2 = float(output1), float(output2)
-        except (TypeError, ValueError):
-            raise ValueError('MiniDSP gains must be numbers')
-        if not (math.isfinite(g1) and math.isfinite(g2)):
-            raise ValueError('MiniDSP gains must be finite numbers')
-        match = [g for g in cls.OUTPUT1_GAINS if abs(g1 - g) < 1e-6]
-        if not match or abs(g2 - cls.OUTPUT2_GAIN) > 1e-6:
-            raise ValueError('Refused: the listening test only uses Output 1 at -11.6, -5.8 or 0 dB '
-                             f'and Output 2 at 0 dB (got {g1:g} / {g2:g} dB)')
-        return match[0], cls.OUTPUT2_GAIN
-
-    MANUAL_RANGE = ((-18.0, 0.0), (-6.0, 0.0))  # by-hand tuning from the phone: Out 1, Out 2, 0.1 dB steps
+        """Return (output1, output2) as floats, or raise ValueError for anything but the test's own levels.
+        An output the test does not automate must be None (it is never touched)."""
+        out = []
+        for v, allowed, name in ((output1, cls.OUTPUT1_GAINS, 'Output 1'), (output2, cls.OUTPUT2_GAINS, 'Output 2')):
+            if not allowed:
+                if v is not None:
+                    raise ValueError(f'Refused: this test does not set {name} over USB')
+                out.append(None)
+                continue
+            try:
+                g = float(v)
+            except (TypeError, ValueError):
+                raise ValueError('MiniDSP gains must be numbers')
+            if not math.isfinite(g):
+                raise ValueError('MiniDSP gains must be finite numbers')
+            match = [a for a in allowed if abs(g - a) < 1e-6]
+            if not match:
+                raise ValueError(f'Refused: this test only uses {name} at ' + ', '.join(f'{a:g}' for a in allowed)
+                                 + f' dB (got {g:g} dB)')
+            out.append(match[0])
+        return tuple(out)
 
     @classmethod
     def validate_manual(cls, output1, output2):
@@ -210,7 +273,7 @@ class MiniDSPControl:
     def _send(self, g1, g2):
         if self.null_audio:
             with self.lock:
-                log(f'MiniDSP (simulated, --test): Out 1 {g1:g} dB, Out 2 {g2:g} dB')
+                log(f'MiniDSP (simulated, --test): {gains_text(g1, g2)}')
                 self.last_gains, self.simulated, self.last_error = dict(output1=g1, output2=g2), True, ''
             return self.last_gains
         exe = self.exe()
@@ -221,13 +284,14 @@ class MiniDSPControl:
             self.last_gains, self.simulated = None, False         # unknown until both commands succeed
             try:
                 for index, gain in ((0, g1), (1, g2)):
-                    self._run(self.gain_command(exe, index, gain), f'MiniDSP Output {index + 1} gain {gain:g} dB')
+                    if gain is not None:                  # an output the test does not automate is left alone
+                        self._run(self.gain_command(exe, index, gain), f'MiniDSP Output {index + 1} gain {gain:g} dB')
             except MiniDSPError as e:
                 self.last_error = str(e) + ('' if 'Output 1' in str(e) else ' (Output 1 may already have changed)')
                 log(self.last_error)
                 raise MiniDSPError(self.last_error) from None
             self.last_gains, self.last_error = dict(output1=g1, output2=g2), ''
-            log(f'MiniDSP set: Out 1 {g1:g} dB, Out 2 {g2:g} dB')
+            log(f'MiniDSP set: {gains_text(g1, g2)}')
             return self.last_gains
 
     @staticmethod
@@ -258,15 +322,21 @@ class MiniDSPControl:
             if sorted(c) != ['a1', 'a2', 'b0', 'b1', 'b2']:
                 raise ValueError(f'{Path(path).name}: biquad {i + 1} is incomplete')
             bqs.append(tuple(c[k] for k in ('b0', 'b1', 'b2', 'a1', 'a2')))
-        if len(bqs) != 2:                     # System D: exactly two biquads per output (an LR4 / 2x BW2)
-            raise ValueError(f'{Path(path).name}: expected exactly 2 biquads, found {len(bqs)}')
+        want = MiniDSPControl.FILTER_BIQUADS        # the test says how many (System D: 2, so a doubled paste is caught)
+        if want and len(bqs) != want:
+            raise ValueError(f'{Path(path).name}: expected exactly {want} biquads, found {len(bqs)}')
+        if not 1 <= len(bqs) <= 4:            # one crossover group of the 2x4 HD holds up to four biquads
+            raise ValueError(f'{Path(path).name}: expected 1 to 4 biquads, found {len(bqs)}')
         for i, (b0, b1, b2, a1, a2) in enumerate(bqs):     # stable: poles of z^2 - a1 z - a2 inside the unit circle
             if not (abs(a2) < 1 and abs(a1) < 1 - a2):
                 raise ValueError(f'{Path(path).name}: biquad {i + 1} would be unstable in the miniDSP convention')
         return bqs
 
-    def filter_commands(self, exe, design=(-5.8, 0.0)):
-        """Every CLI call for a full System D load, in order (see ListeningTest_Operator.tex, Set up)."""
+    def filter_commands(self, exe, design=None):
+        """Every CLI call for a full filter load, in order: the test's crossover files, then the design gains."""
+        design = self.DESIGN if design is None else design
+        if not self.FILTER_FILES:
+            raise ValueError('this test names no MiniDSP filter files ("filters" under automation)')
         base = [exe, '--usb', self.USB_ID]
         cmds = []
         for o, name in self.FILTER_FILES.items():
@@ -291,11 +361,12 @@ class MiniDSPControl:
                 cmds.append((base + ['input', str(i), 'routing', str(o), 'enable', 'on'],
                              f'routing Input {i + 1} -> Output {o + 1}'))
         for o, g in enumerate(design):
-            cmds.append((self.gain_command(exe, o, g), f'Output {o + 1} gain {g:g} dB'))
+            if g is not None:
+                cmds.append((self.gain_command(exe, o, g), f'Output {o + 1} gain {g:g} dB'))
         return cmds
 
     def load_filters(self):
-        """Write the System D crossover and the operator-sheet settings, ending at the design gains.
+        """Write the test's crossover files and the settings around them, ending at the design gains.
 
         Raises ValueError (bad filter file, nothing sent) or MiniDSPError (device/CLI; the box is then
         in an unknown, partly loaded state)."""
@@ -304,8 +375,8 @@ class MiniDSPControl:
             with self.lock:
                 for _, what in cmds:
                     log(f'MiniDSP (simulated, --test): {what}')
-                self.last_gains, self.simulated, self.last_error = dict(output1=-5.8, output2=0.0), True, ''
-                self.last_filters = 'System D filters loaded (simulated)' + time.strftime(' %H:%M:%S')
+                self.last_gains, self.simulated, self.last_error = dict(output1=self.DESIGN[0], output2=self.DESIGN[1]), True, ''
+                self.last_filters = 'Filters loaded (simulated)' + time.strftime(' %H:%M:%S')
             return dict(steps=len(cmds), simulated=True)
         exe = self.exe()
         if not exe:
@@ -321,8 +392,8 @@ class MiniDSPControl:
                     self.last_error = f'{e} (step {n} of {len(cmds)}: the MiniDSP is only partly loaded, do not play)'
                     log(self.last_error)
                     raise MiniDSPError(self.last_error) from None
-            self.last_gains, self.last_error = dict(output1=-5.8, output2=0.0), ''
-            self.last_filters = f'System D filters loaded ({len(cmds)} commands)' + time.strftime(' %H:%M:%S')
+            self.last_gains, self.last_error = dict(output1=self.DESIGN[0], output2=self.DESIGN[1]), ''
+            self.last_filters = f'Filters loaded ({len(cmds)} commands)' + time.strftime(' %H:%M:%S')
             log(self.last_filters)
         return dict(steps=len(cmds), simulated=False)
 
@@ -363,11 +434,10 @@ class SoloLink:
     time has passed, so a sample whose setting did not change starts exactly as late as one that did.
     The order is never sent to the page; the results page decodes it after the round.
     """
-    BASE = 'https://listening.madsrudolph.dev'
+    BASE = ''                   # the phone form's server: the plan's "server", or LISTENING_BASE
     KEY_FILE = HERE.parent / 'web' / '.admin-key'
     POLL = 0.7
     LEAD = 2.5                  # seconds from the phone's tap to the voice cue, the same for every sample
-    GAIN = {'L': -11.6, 'D': -5.8, 'H': 0.0}
 
     def __init__(self, panel, base=None):
         self.panel = panel
@@ -460,7 +530,7 @@ class SoloLink:
     def _design(self):
         if self.panel.s.get('minidsp_auto', False) or self.panel.null_audio:
             try:
-                self.panel.minidsp.set_gains(-5.8, 0.0)
+                self.panel.minidsp.set_gains(*MiniDSPControl.DESIGN)
             except (MiniDSPError, ValueError) as e:
                 log('solo: design gains not set:', e)
 
@@ -521,17 +591,33 @@ class SoloLink:
                     h.append(dict(seq=seq, item=item, t=time.strftime('%H:%M:%S'), state=state))
 
     def plan(self, item):
-        """item -> (tracks, cue, Out 1 gain). Raises ValueError for anything else."""
-        if not re.fullmatch(r'[ABT][1-4]', str(item or '')):
+        """item -> (tracks, cue, (Out 1, Out 2) gains). T<k>: a track at the gains set now (gains None).
+        <rate part><k>: track k at the design. <blind part><k>: sample k at the condition the round's hidden
+        order gives it. Raises ValueError for anything else."""
+        m = re.fullmatch(r'([A-Z])(\d{1,2})', str(item or ''))
+        if not m:
             raise ValueError(f'unknown item {item!r}')
-        k = int(item[1])
-        if item[0] == 'T':                                  # tune page: any track, the gains stay as they are
+        pid, k = m.group(1), int(m.group(2))
+        if pid == 'T':                                      # tune page: any track, the gains stay as they are
+            if not 1 <= k <= len(PLAN['tracks']):
+                raise ValueError(f'unknown item {item!r}')
             return [k - 1], None, None
-        if item[0] == 'A':
+        p = next((x for x in PLAN['parts'] if x['id'] == pid and x['enabled']), None)
+        if p is None:
+            raise ValueError(f'unknown item {item!r}')
+        if p['kind'] == 'rate':
+            if not 1 <= k <= len(p['items']) or p['solo'] is False:
+                raise ValueError(f'unknown item {item!r}')
             if not self.round.get('partA', True):
-                raise ValueError('Part A is off in this round')
-            return [k - 1], f'a{k}', self.GAIN['D']
-        return [1, 2], f'b{k}', self.GAIN[self.round['order'][k - 1]]
+                raise ValueError(f'Part {pid} is off in this round')
+            return [p['items'][k - 1]['track']], f'{pid.lower()}{k}', MiniDSPControl.DESIGN
+        if p['solo'] is not True or not 1 <= k <= len(p['sample_ids']):
+            raise ValueError(f'Part {pid} cannot run in a solo round')
+        order = (self.round.get('orders') or {}).get(pid) or self.round['order']
+        cond = p['conditions'][order[k - 1]]
+        sid = p['sample_ids'][k - 1]
+        cue = f'{pid.lower()}{sid[6:] if sid.startswith("sample") else sid.lower()}'
+        return list(p['play']), cue, condition_gains(PLAN, cond['settings'])
 
     def _do(self, cmd):
         with self.do_lock:
@@ -556,8 +642,8 @@ class SoloLink:
         t0 = time.monotonic()
         try:
             with self.lock:
-                tracks, cue, g1 = self.plan(item)
-            if g1 is None:
+                tracks, cue, gains = self.plan(item)
+            if gains is None:
                 return self._play_tune(seq, item, tracks)
         except ValueError as e:
             self._set_state(seq, 'error', item, str(e))
@@ -565,13 +651,14 @@ class SoloLink:
         self._set_state(seq, 'setting', item)
         p.stop()                                         # never set a gain while something plays
         try:
-            p.minidsp.set_gains(g1, 0.0)                 # always both outputs: same timing for every sample
+            p.minidsp.set_gains(*gains)                  # always both outputs: same timing for every sample
         except (MiniDSPError, ValueError) as e:
             self.gain = None
             self._set_state(seq, 'error', item, 'the MiniDSP could not be set (' + str(e)[:160] + ')')
             return
-        # Part A is the design and may be shown; a Part B level never reaches the phone.
-        self.gain = dict(out1=-5.8, out2=0.0, source='design') if item[0] == 'A' else None
+        # A rated track plays the design, which may be shown; a blind sample's level never reaches the phone.
+        rate = next(x for x in PLAN['parts'] if x['id'] == item[0])['kind'] == 'rate'
+        self.gain = dict(out1=gains[0], out2=gains[1], source='design') if rate else None
         left = self.LEAD - (time.monotonic() - t0)
         if left > 0:
             time.sleep(left)
@@ -615,11 +702,11 @@ class SoloLink:
         p.stop()
         if self.gain is None:
             try:
-                p.minidsp.set_gains(-5.8, 0.0)
+                p.minidsp.set_gains(*MiniDSPControl.DESIGN)
             except (MiniDSPError, ValueError) as e:
                 self._set_state(seq, 'error', item, 'the MiniDSP could not be set (' + str(e)[:160] + ')')
                 return
-            self.gain = dict(out1=-5.8, out2=0.0, source='design')
+            self.gain = dict(out1=MiniDSPControl.DESIGN[0], out2=MiniDSPControl.DESIGN[1], source='design')
         with self.lock:
             if self.handled != seq or self.round is None:
                 return
@@ -668,15 +755,23 @@ class Store:
             for k in self.s:
                 if k in saved:
                     self.s[k] = saved[k]
-            for i, t in enumerate(self.s['tracks'][:4]):      # fill fields that older files lack
+            n, ids = len(DEFAULT_TRACKS), [t['id'] for t in PLAN['tracks']]
+            if saved.get('track_ids') and saved['track_ids'] != ids:   # saved for another test: start from its tracks
+                log('the saved tracks belong to another test: using this test\'s tracks')
+                self.s['tracks'] = json.loads(json.dumps(DEFAULT_TRACKS))
+                self.s['listener'], self.s['step'], self.s['extra_parts'] = 1, 0, []
+            for i, t in enumerate(self.s['tracks'][:n]):      # fill fields that older files lack
                 for k, v in DEFAULT_TRACKS[i].items():
                     t.setdefault(k, json.loads(json.dumps(v)))     # a copy: never share the default lists
-            self.s['tracks'] = (self.s['tracks'] + json.loads(json.dumps(DEFAULT_TRACKS)))[:4]
+            self.s['tracks'] = (self.s['tracks'] + json.loads(json.dumps(DEFAULT_TRACKS[len(self.s['tracks']):])))[:n]
+            if saved.get('part_d') and 'extra_parts' not in saved:       # older System D settings: the Part D switch
+                self.s['extra_parts'] = ['D']
             log('settings loaded from', self.path)
         except FileNotFoundError:
             log('no settings file yet, using the defaults')
         except Exception as e:
             log('settings file unreadable, using the defaults:', e)
+        self.s['track_ids'] = [t['id'] for t in PLAN['tracks']]     # so another test's file is recognised
         try:
             self.cache = json.loads(self.cache_path.read_text())
         except Exception:
@@ -1833,7 +1928,7 @@ TRACK_FIELDS = ('label', 'kind', 'source', 'start', 'length', 'player', 'uri', '
 def update_settings(panel, body):
     s = panel.s
     if 'tracks' in body:
-        for i, nt in enumerate(body['tracks'][:4]):
+        for i, nt in enumerate(body['tracks'][:len(s['tracks'])]):
             t = s['tracks'][i]
             for k in TRACK_FIELDS:
                 if k not in nt:
@@ -1890,6 +1985,10 @@ def make_handler(panel):
             try:
                 if p in ('/', '/index.html'):
                     return self.send(200, HTML_FILE.read_bytes(), 'text/html')
+                if p == '/panel_steps.js':
+                    return self.send(200, STEPS_JS.read_bytes(), 'text/javascript')
+                if p == '/api/plan':                              # the operator's panel may see everything
+                    return self.send(200, dict(PLAN, test_file=str(TEST_FILE)))
                 if p == '/api/status':
                     return self.send(200, panel.status())
                 if p == '/api/settings':
@@ -1984,9 +2083,15 @@ def main():
     ap.add_argument('--test', '--null-audio', dest='null_audio', action='store_true',
                     help='silent test mode: mpv plays to a null output')
     ap.add_argument('--no-browser', action='store_true', help='do not open the browser')
+    ap.add_argument('--test-file', default=str(DEFAULT_TEST), help='the test definition (default: the System D example)')
     ap.add_argument('--settings', default=str(HERE / 'panel_settings.json'))
     ap.add_argument('--cache', default=str(HERE / 'loudness_cache.json'))
     a = ap.parse_args()
+    try:
+        use_plan(a.test_file)
+    except (kit.DefinitionError, OSError) as e:
+        sys.exit(f'{a.test_file}: cannot use this test definition:\n{e}')
+    log(f'test: {PLAN["test"]["title"]} ({TEST_FILE})')
     url = f'http://127.0.0.1:{a.port}/'
     try:
         srv = ThreadingHTTPServer(('127.0.0.1', a.port), None)
@@ -2013,6 +2118,8 @@ def main():
         print('\nStopping …')
         panel.close()
 
+
+use_plan()                          # the System D example until main() loads the chosen test file
 
 if __name__ == '__main__':
     main()

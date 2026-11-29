@@ -24,9 +24,9 @@ ROOT = Path(__file__).resolve().parent.parent
 # The server's own copy of the test is gone since phase 2; the frozen System D server is the yardstick.
 WORKER = (ROOT / 'tests/legacy/worker_v0.js').read_text(encoding='utf-8')
 FORM = (ROOT / 'tests/legacy/index_v0.html').read_text(encoding='utf-8')            # the frozen System D form
-PANEL_HTML = (ROOT / 'control-panel/panel.html').read_text(encoding='utf-8')
-PANEL_PY = (ROOT / 'control-panel/control_panel.py').read_text(encoding='utf-8')
-PLAN = kit.build(kit.load(ROOT / 'examples/system-d/test.json'))
+PANEL_HTML = (ROOT / 'tests/legacy/panel_v0.html').read_text(encoding='utf-8')               # the frozen System D panel
+PANEL_PY = (ROOT / 'tests/legacy/control_panel_v0.py').read_text(encoding='utf-8')
+PLAN = kit.build(kit.load(ROOT / 'examples/system-d/test.json'), ROOT / 'examples/system-d')
 
 
 def js_object(src, name):
@@ -80,7 +80,19 @@ class TestSettings(unittest.TestCase):
     def test_minidsp_outputs(self):
         # the panel sends the woofer to output index 0 and mid/tweeter to 1 (gain_command(exe, index, gain))
         self.assertIn('for index, gain in ((0, g1), (1, g2))', PANEL_PY)
-        self.assertEqual(PLAN['automation'], {'minidsp_2x4hd': {'woofer': 0, 'midtw': 1}})
+        self.assertEqual(PLAN['automation']['minidsp_2x4hd']['outputs'], {'woofer': 0, 'midtw': 1})
+        self.assertEqual(PLAN['automated'], {'woofer': 'minidsp_2x4hd', 'midtw': 'minidsp_2x4hd'})
+
+    def test_the_new_panel_allows_exactly_the_old_levels(self):
+        import sys
+        sys.path.insert(0, str(ROOT / 'control-panel'))
+        import control_panel as cp
+        self.assertEqual(cp.MiniDSPControl.OUTPUT1_GAINS, (-11.6, -5.8, 0.0))
+        self.assertEqual(cp.MiniDSPControl.OUTPUT2_GAINS, (0.0,))
+        self.assertEqual(cp.MiniDSPControl.MANUAL_RANGE, ((-18.0, 0.0), (-6.0, 0.0)))
+        self.assertEqual(cp.MiniDSPControl.DESIGN, (-5.8, 0.0))
+        self.assertEqual(cp.MiniDSPControl.FILTER_FILES, {0: 'MiniDSP_woofer_out1.txt', 1: 'MiniDSP_midtw_out2.txt'})
+        self.assertEqual(cp.MiniDSPControl.FILTER_BIQUADS, 2)
 
     def test_part_b_levels(self):
         conds = kit.definition.part(PLAN, 'B')['conditions']

@@ -12,7 +12,7 @@ def summary(plan):
     lines = [f'{t["title"]}' + (f' · {t["group"]}' if t.get('group') else '') + (f' · {t["course"]}' if t.get('course') else ''),
              f'  {len(plan["tracks"])} tracks, {len(plan["sessions"]["seats"])} seats per session'
              + (', solo rounds possible' if plan['sessions'].get('solo') and any(p['solo'] for p in plan['parts']) else ''),
-             '  automation: ' + (', '.join(f'{dev} sets {", ".join(m)}' for dev, m in plan['automation'].items())
+             '  automation: ' + (', '.join(f'{dev} sets {", ".join(m.get("outputs", {}))}' for dev, m in plan['automation'].items())
                                  or 'none, every change by hand')]
     for p in plan['parts']:
         head = f'  Part {p["id"]} ({p["kind"]})' + ('' if p['enabled'] else ' [off]') + (' [optional]' if p['optional'] else '')
@@ -38,7 +38,7 @@ def main(argv=None):
             sp.add_argument('-o', '--out', help='write the plan here (default: print it); a .js name writes an ES module')
     a = ap.parse_args(argv)
     try:
-        plan = build(load(a.file))
+        plan = build(load(a.file), Path(a.file).resolve().parent)
     except DefinitionError as e:
         print(f'{Path(a.file).name}: {len(e.problems)} problem(s) to fix:\n{e}', file=sys.stderr)
         return 1

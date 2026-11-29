@@ -31,7 +31,7 @@ const itemsOf = p => (p.kind === 'rate' ? p.items.map(i => i.id) : p.sample_ids)
 const orderRow = (p, n) => ((n - 1) % p.orders.length) + 1;
 
 // Tune-by-ear: the levels at MiniDSP outputs 0 and 1 (Out 1 / Out 2), if the test automates them.
-const MINIDSP = (PLAN.automation || {}).minidsp_2x4hd || {};
+const MINIDSP = ((PLAN.automation || {}).minidsp_2x4hd || {}).outputs || {};
 const OUT_SETTING = { out1: Object.keys(MINIDSP).find(k => MINIDSP[k] === 0), out2: Object.keys(MINIDSP).find(k => MINIDSP[k] === 1) };
 const TUNE = !!(OUT_SETTING.out1 && OUT_SETTING.out2);
 const GAIN_RANGE = TUNE ? { out1: PLAN.settings[OUT_SETTING.out1].range, out2: PLAN.settings[OUT_SETTING.out2].range } : null;
