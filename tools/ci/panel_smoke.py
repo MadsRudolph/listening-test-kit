@@ -118,9 +118,16 @@ def main():
     log = open(tmp / 'panel.log', 'w', encoding='utf-8')
     proc = subprocess.Popen([sys.executable, str(ROOT / 'control-panel' / 'control_panel.py'), '--test', '--no-browser',
                              '--port', str(PORT), '--test-file', str(tmp / 'test.json'), '--settings', str(tmp / 'settings.json'),
-                             '--cache', str(tmp / 'cache.json')], stdout=log, stderr=subprocess.STDOUT)
+                             '--cache', str(tmp / 'cache.json')], stdout=log, stderr=subprocess.STDOUT,
+                            env=dict(os.environ, PANEL_STACK_DUMP='1'))
     try:
-        page = wait('the panel page loads', lambda: api('/'))
+        try:
+            page = wait('the panel page loads', lambda: api('/'), seconds=60)
+        except SystemExit:
+            if hasattr(__import__('signal'), 'SIGUSR1'):
+                proc.send_signal(__import__('signal').SIGUSR1)       # where is it stuck? (stacks go to panel.log)
+                time.sleep(1)
+            raise
         assert b'panel_steps.js' in page, 'page'
         assert b'function' in api('/panel_steps.js'), 'panel_steps.js'
         plan = api('/api/plan')

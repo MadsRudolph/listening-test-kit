@@ -2209,6 +2209,9 @@ def main():
         if not a.no_browser:
             webbrowser.open(url)
         sys.exit(1)
+    if os.environ.get('PANEL_STACK_DUMP') and hasattr(signal, 'SIGUSR1'):   # diagnostics: kill -USR1 prints every thread
+        import faulthandler
+        faulthandler.register(signal.SIGUSR1, all_threads=True)
     panel = Panel(Store(a.settings, a.cache), a.null_audio)
     srv.RequestHandlerClass = make_handler(panel)
     srv.daemon_threads = True
