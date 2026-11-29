@@ -13,7 +13,7 @@ and what comes next. The listeners answer on their phones (or on the printed que
 
 1. **Start the panel**, from the kit's folder:
    ```
-   python3 control-panel/control_panel.py
+   python3 -m kit panel          (py -m kit panel on Windows)
    ```
    It opens in the browser at http://127.0.0.1:8771. Leave the terminal open; Ctrl+C stops it. To rehearse without
    sound, add `--test`.

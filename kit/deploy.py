@@ -37,7 +37,9 @@ class DeployError(RuntimeError):
 
 def run(cmd, cwd=None, input=None):
     """Run wrangler (or anything else); returns stdout. Raises DeployError with wrangler's own message."""
-    r = subprocess.run(cmd, cwd=cwd, input=input, capture_output=True, text=True)
+    if cmd and cmd[0] == 'npx':                        # npx.cmd on Windows: resolve it, subprocess does not
+        cmd = [shutil.which('npx') or 'npx'] + cmd[1:]
+    r = subprocess.run(cmd, cwd=cwd, input=input, capture_output=True, text=True, encoding='utf-8', errors='replace')
     if r.returncode:
         tail = '\n'.join((r.stderr or r.stdout).strip().splitlines()[-8:])
         raise DeployError(f'{" ".join(cmd[3:] if cmd[:3] == WRANGLER else cmd)} failed:\n{tail}')
@@ -50,24 +52,24 @@ def paths(name):
 
 def load_state(name):
     f, _ = paths(name)
-    return json.loads(f.read_text()) if f.exists() else {}
+    return json.loads(f.read_text(encoding='utf-8')) if f.exists() else {}
 
 
 def save_state(name, state):
     STATE.mkdir(exist_ok=True)
     f, _ = paths(name)
-    f.write_text(json.dumps(state, indent=1) + '\n')
+    f.write_text(json.dumps(state, indent=1) + '\n', encoding='utf-8')
 
 
 def admin_key(name, create=False):
     _, k = paths(name)
     if k.exists():
-        return k.read_text().strip()
+        return k.read_text(encoding='utf-8').strip()
     if not create:
         raise DeployError(f'no admin key for "{name}" ({k}); deploy it from this PC first, or copy the key file here')
     STATE.mkdir(exist_ok=True)
     key = secrets.token_urlsafe(24)
-    k.write_text(key + '\n')
+    k.write_text(key + '\n', encoding='utf-8')
     os.chmod(k, 0o600)
     return key
 
@@ -134,7 +136,7 @@ def deploy(test_file, name, domain=None, dry_run=False, runner=run, log=print):
             log(f'2/4 answers store "{title}" created')
         else:
             log(f'2/4 answers store "{title}" found')
-    (out / 'wrangler.jsonc').write_text(json.dumps(worker_config(name, kv, domain), indent=1) + '\n')
+    (out / 'wrangler.jsonc').write_text(json.dumps(worker_config(name, kv, domain), indent=1) + '\n', encoding='utf-8')
     log(f'3/4 Worker config written ({"custom domain " + domain if domain else "a workers.dev address"})')
     if dry_run:
         runner(WRANGLER + ['deploy', '--dry-run', '--outdir', str(out / 'dist')], cwd=out)

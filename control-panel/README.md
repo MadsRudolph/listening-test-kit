@@ -55,22 +55,28 @@ folder set there, `~/Music/Listening test`, `~/Music`.
 **Spotify and other players** (over MPRIS): the panel starts the track, jumps to the start time (if the player allows
 it) and pauses after the length. It cannot set the level, mono or fades: in Spotify use Normalize volume on, Crossfade
 and Equalizer off, volume 100 %, and route both DSP inputs to the outputs (streams are stereo). Players always use the
-system default output. Whenever the panel starts something, it pauses every other player.
+system default output. Whenever the panel starts something, it pauses every other player. Controlling a streaming
+player needs Linux (MPRIS); on Windows and macOS the panel plays local files only.
 
 ## MiniDSP 2x4 HD over USB (optional)
 
 When the test file has `automation.minidsp_2x4hd`, the panel can set the output gains itself, using
-[minidsp-rs](https://github.com/mrene/minidsp-rs) (Apache-2.0), an open-source command-line program. The official
-miniDSP software is not needed. **It only sends the gains the test file uses** (the design and its conditions);
+[minidsp-rs](https://github.com/mrene/minidsp-rs) by Mathieu Rene and contributors (Apache-2.0), an open-source
+command-line program; all credit for talking to the box over USB goes to that project. The official miniDSP software
+is not needed. **It only sends the gains the test file uses** (the design and its conditions);
 anything else is refused before a command is sent. Crossover, routing, PEQ, delay and presets are never touched, except
 by the explicit *Load the test's filters* button.
 
 ### Install (once per PC)
 
 ```
-bash minidsp/setup_minidsp.sh            # minidsp-rs v0.1.12 into ~/.local/bin (no sudo)
-bash minidsp/setup_minidsp.sh --udev     # USB permission rule (asks for sudo); then unplug and replug the MiniDSP
+python3 -m kit setup-pc --install-minidsp   # any OS (py on Windows): minidsp-rs v0.1.12 for this computer into .tools/bin
+bash minidsp/setup_minidsp.sh --udev        # Linux only: USB permission rule (asks for sudo); then replug the MiniDSP
 ```
+
+The download is the unmodified release from minidsp-rs's GitHub page (Windows x64, macOS Intel or Apple silicon,
+Linux x64 or ARM). Windows and macOS need no permission rule. The hardware checks below were done on Linux; on Windows
+and macOS the same commands apply (skip `lsusb`), but they have not been tried on the real box yet.
 
 Then Output view → *Apply test gains automatically* → *Check connection* → *Set design now*.
 

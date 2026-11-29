@@ -9,10 +9,15 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { FakeKV, ROOT, loadWorker, makeEnv } from '../worker/harness.mjs';
 
-const CHROMIUM = process.env.CHROMIUM || '/usr/bin/chromium';
+// A Chromium: CHROMIUM, else /usr/bin/chromium, else the one `npx playwright-core install chromium` put in place.
+const CHROMIUM = process.env.CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : null);
 let chromium = null;
 try { ({ chromium } = await import('playwright-core')); } catch { /* not installed */ }
-const ready = chromium && existsSync(CHROMIUM);
+let ready = false;
+if (chromium) {
+  try { const b = await chromium.launch(CHROMIUM ? { executablePath: CHROMIUM } : {}); await b.close(); ready = true; } catch { /* no browser */ }
+}
+const launch = () => chromium.launch(CHROMIUM ? { executablePath: CHROMIUM } : {});
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript' };
 /** A worker plus its static files, on a local port. `files` maps a URL path to a file. */
@@ -78,7 +83,7 @@ test('System D: the new form stores the same answers and shows the same pages as
   const OLD = await serve(await loadWorker({ file: join(ROOT, 'tests/legacy/worker_v0.js') }), { '/': join(ROOT, 'tests/legacy/index_v0.html') });
   const NEW = await serve(await loadWorker({ definition: 'examples/system-d/test.json' }),
     { '/': join(ROOT, 'web/public/index.html'), '/steps.js': join(ROOT, 'web/public/steps.js') });
-  const browser = await chromium.launch({ executablePath: CHROMIUM });
+  const browser = await launch();
   try {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await ctx.newPage();
@@ -122,7 +127,7 @@ test('System D solo round: the new form stores the same answers as the frozen fo
   const OLD = await serve(await loadWorker({ file: join(ROOT, 'tests/legacy/worker_v0.js') }), { '/': join(ROOT, 'tests/legacy/index_v0.html') });
   const NEW = await serve(await loadWorker({ definition: 'examples/system-d/test.json' }),
     { '/': join(ROOT, 'web/public/index.html'), '/steps.js': join(ROOT, 'web/public/steps.js') });
-  const browser = await chromium.launch({ executablePath: CHROMIUM });
+  const browser = await launch();
   const panels = [];
   try {
     const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();

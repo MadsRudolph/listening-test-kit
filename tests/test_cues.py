@@ -23,10 +23,10 @@ class TestCues(unittest.TestCase):
     def test_the_session_script_only_asks_for_cues_that_exist(self):
         import json, subprocess
         plan = kit.build(kit.load(ROOT / 'test.json'), ROOT)
-        js = (ROOT / 'control-panel/panel_steps.js').read_text()
+        js = (ROOT / 'control-panel/panel_steps.js').read_text(encoding='utf-8')
         out = subprocess.run(['node', '-e', f'''const m={{exports:{{}}}};new Function("module","globalThis",{json.dumps(js)})(m,{{}});
           const P={json.dumps(plan)};const s=new Set();for(const n of [1,2,3,4,5,6])for(const x of m.exports.steps(P,n,{{part_d:true}}))if(x.cue)s.add(x.cue);
-          console.log(JSON.stringify([...s]))'''], capture_output=True, text=True)
+          console.log(JSON.stringify([...s]))'''], capture_output=True, text=True, encoding='utf-8', errors='replace')
         if out.returncode:
             self.skipTest('node not available')
         cp.use_plan(ROOT / 'test.json')

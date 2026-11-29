@@ -54,14 +54,22 @@ All screenshots come from a rehearsal with made-up answers and generated demo au
 
 ## Quick start (a silent rehearsal, no hardware, no accounts)
 
+Runs on **Windows, macOS and Linux**; every push is tested on all three (see Tests). On Windows type `py` where the
+commands below say `python3` (in PowerShell or the Command Prompt); on macOS and Linux use `python3`.
+
 ```
-git clone https://github.com/MadsRudolph/listening-test-kit && cd listening-test-kit
+git clone https://github.com/MadsRudolph/listening-test-kit
+cd listening-test-kit
 python3 -m kit setup-pc                                   # what this PC is missing, and the command to install it
 python3 -m kit check test.json                            # the example test: a summary and OK
-python3 control-panel/control_panel.py --test             # the operator panel, silent, at http://127.0.0.1:8771
+python3 -m kit panel --test                               # the operator panel, silent, at http://127.0.0.1:8771
 ```
 
-The panel needs Python 3, `mpv` and `ffmpeg`; nothing to `pip install`. The rehearsal is silent: walk through a session in
+The panel needs Python 3.9+, `mpv` and `ffmpeg`; nothing to `pip install`. `kit setup-pc` prints the install command
+for the computer it runs on: `choco install -y mpv ffmpeg` on Windows ([Chocolatey](https://chocolatey.org/install)),
+`brew install mpv ffmpeg` on macOS ([Homebrew](https://brew.sh)), the package manager's command on Linux. No git? Use
+*Code → Download ZIP* on GitHub and unpack it. Streaming players (Spotify) can only be controlled on Linux; on Windows
+and macOS the panel plays local files, which is what a blind test should use anyway. The rehearsal is silent: walk through a session in
 the Steps view to see what the operator does. Music is not included, so the Tracks view marks the tracks as missing
 until their files are in the library folder (`~/Music`, or set it in the Output view). Another test to try:
 `--test-file examples/crossover-demo/test.json`.
@@ -78,16 +86,16 @@ until their files are in the library folder (`~/Music`, or set it in the Output 
    random text and keep it (it opens your results page). Then it deploys and shows your address.
 3. Describe your test: edit **`test.json`** in your copy on GitHub (it starts as the System D example). Every saved
    change rebuilds and redeploys by itself; a mistake in the file stops the build and the build log says what is wrong.
-4. On the lab PC: `git clone` your copy, `python3 -m kit setup-pc`, put the admin key in `web/.admin-key`, set
-   `"server"` in `test.json` to your address, and start the panel: `python3 control-panel/control_panel.py`.
+4. On the lab PC (Windows, macOS or Linux): `git clone` your copy, `python3 -m kit setup-pc`, put the admin key in
+   `web/.admin-key`, set `"server"` in `test.json` to your address, and start the panel: `python3 -m kit panel`.
 
-**The terminal way** (any Linux PC with Node 20+):
+**The terminal way** (Windows, macOS or Linux, with [Node](https://nodejs.org) 20+):
 
 ```
 python3 -m kit setup-pc [--minidsp]                       # the lab PC: what is missing and how to install it
 npx wrangler login                                        # once, with the course's Cloudflare account (free tier)
 python3 -m kit deploy test.json --name our-test-2027 [--domain listening.example.org]
-python3 control-panel/control_panel.py --admin-key deployments/our-test-2027.admin-key
+python3 -m kit panel --admin-key deployments/our-test-2027.admin-key
 python3 -m kit results our-test-2027 -o results.csv       # after the sessions
 python3 -m kit analyze test.json results.csv -o analysis/
 python3 -m kit undeploy our-test-2027                    # at the end of the course: removes it, answers included
@@ -112,7 +120,8 @@ A new answer can take up to a minute to show in the results (Cloudflare KV lists
 | `python3 -m kit results N -o results.csv` | downloads the answers |
 | `python3 -m kit analyze test.json results.csv -o analysis/` | numbers, figures and a one-page report (needs matplotlib) |
 | `python3 -m kit undeploy N` | removes a deployment, answers included |
-| `python3 -m kit setup-pc [--minidsp]` | checks the lab PC |
+| `python3 -m kit panel [--test]` | starts the operator panel (`--test`: silent rehearsal) |
+| `python3 -m kit setup-pc [--minidsp]` | checks the lab PC; `--install-minidsp` downloads the MiniDSP tool |
 
 The analysis reports, per question and hidden condition, the mean, sd and n; how often each condition was chosen; each
 listener's paired difference to the design with a 95 % confidence interval; whether listeners rated a repeated
@@ -146,6 +155,9 @@ python3 -m unittest discover -s tests -t .      # everything; the server tests n
 npm install                                     # the browser tests also playwright-core and Chromium
 ```
 
+GitHub Actions runs all of it on Windows, macOS and Linux for every push, plus a smoke test of the real panel with
+the real mpv (`tools/ci/panel_smoke.py`: page, plan, play, stop).
+
 The kit is tested against the test it was built for. Frozen copies of the original System D server, phone form and
 panel live in `tests/legacy/`. Built from `examples/system-d/test.json`, the kit must give byte-identical results CSVs,
 the same stored answers for the same taps on the phone, and, for every session and switch, the same tracks, voice
@@ -160,6 +172,18 @@ The kit grew out of Group 10's project in 34870 Electroacoustics at DTU (autumn 
 `examples/system-d/test.json`. In the days after, the test-specific code became this kit; `docs/development-plan.md`
 records how.
 
+## Credits
+
+- **[minidsp-rs](https://github.com/mrene/minidsp-rs)** by Mathieu Rene and contributors (Apache-2.0) is what makes the
+  MiniDSP automation possible: the panel drives the MiniDSP 2x4 HD over USB through its `minidsp` command-line program,
+  without the official miniDSP software. It is not copied into this repo: `kit setup-pc --install-minidsp` downloads the
+  unmodified release from its GitHub page. Thank you!
+- [mpv](https://mpv.io) plays the tracks; [FFmpeg](https://ffmpeg.org) measures loudness and cuts excerpts.
+- The phone form and server run on [Cloudflare Workers](https://workers.cloudflare.com);
+  [matplotlib](https://matplotlib.org) draws the analysis figures; [Playwright](https://playwright.dev) runs the browser
+  tests.
+
 ## Licence
 
-[MIT](LICENSE). Music is not included: bring your own files.
+[MIT](LICENSE). Music is not included: bring your own files. minidsp-rs, used for the optional MiniDSP automation,
+has its own licence (Apache-2.0).

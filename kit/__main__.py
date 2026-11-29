@@ -28,6 +28,11 @@ def summary(plan):
 
 
 def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):               # a Windows console must never crash on "Ω" or "→"
+        try:
+            stream.reconfigure(errors='replace')
+        except (AttributeError, ValueError):
+            pass
     ap = argparse.ArgumentParser(prog='python3 -m kit', description='Check or expand a listening-test definition.')
     sub = ap.add_subparsers(dest='cmd', required=True)
     for name, text in (('check', 'check a test definition and print a summary'),
@@ -52,6 +57,12 @@ def main(argv=None):
     sp.add_argument('name'); sp.add_argument('--yes', action='store_true', help='do not ask')
     sp = sub.add_parser('setup-pc', help='check the lab PC for what the control panel needs')
     sp.add_argument('--minidsp', action='store_true', help='also the MiniDSP tool (optional automation)')
+    sp.add_argument('--install-minidsp', action='store_true', help='download minidsp-rs for this computer into .tools/bin')
+    sub.add_parser('panel', help='start the control panel (any options are passed on, e.g. --test)', add_help=False)
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ['panel']:                           # everything after "panel" belongs to the control panel
+        import subprocess
+        return subprocess.call([sys.executable, str(Path(__file__).resolve().parent.parent / 'control-panel' / 'control_panel.py')] + argv[1:])
     a = ap.parse_args(argv)
     if a.cmd in ('deploy', 'results', 'undeploy'):
         from .deploy import DeployError, deploy, results, undeploy
@@ -70,8 +81,14 @@ def main(argv=None):
             return 1
         return 0
     if a.cmd == 'setup-pc':
-        from .setup_pc import check
-        return 1 if check(a.minidsp) else 0
+        from .setup_pc import check, install_minidsp
+        if a.install_minidsp:
+            try:
+                install_minidsp()
+            except Exception as e:
+                print(f'kit setup-pc: {e}', file=sys.stderr)
+                return 1
+        return 1 if check(a.minidsp or a.install_minidsp) else 0
     try:
         plan = build(load(a.file), Path(a.file).resolve().parent)
     except DefinitionError as e:

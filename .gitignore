@@ -1,5 +1,6 @@
 # per machine / secrets
 deployments/
+.tools/
 sheets/
 analysis/
 build/

@@ -244,8 +244,8 @@ this same list.
 Then rehearse silently on your laptop. Nothing is heard and nothing is sent to a MiniDSP:
 
 ```
-python3 control-panel/control_panel.py --test                                  # uses test.json
-python3 control-panel/control_panel.py --test --test-file path/to/other.json  # any other test file
+python3 -m kit panel --test                                  # uses test.json (py on Windows)
+python3 -m kit panel --test --test-file path/to/other.json  # any other test file
 ```
 
 Go through one session in the Steps view. The SET row tells you what you will change before each sample. If it

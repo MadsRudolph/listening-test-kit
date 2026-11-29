@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { FakeKV, KEY, ROOT, answersFor, call, loadWorker, makeEnv, rng } from './harness.mjs';
+import { FakeKV, KEY, PYTHON, ROOT, answersFor, call, loadWorker, makeEnv, rng } from './harness.mjs';
 
 function parseCsv(text) {                    // RFC 4180: quoted fields may hold commas, quotes and line breaks
   const rows = []; let row = [], f = '', q = false;
@@ -23,7 +23,7 @@ function parseCsv(text) {                    // RFC 4180: quoted fields may hold
   }
   return rows;
 }
-const plan = def => JSON.parse(execFileSync('python3', ['-m', 'kit', 'build', def], { cwd: ROOT }).toString());
+const plan = def => JSON.parse(execFileSync(PYTHON, ['-m', 'kit', 'build', def], { cwd: ROOT }).toString());
 const SYSD = plan('examples/system-d/test.json');
 const OLD = await loadWorker({ file: join(ROOT, 'tests/legacy/worker_v0.js') });
 const NEW = await loadWorker({ definition: 'examples/system-d/test.json' });

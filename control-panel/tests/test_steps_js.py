@@ -31,8 +31,8 @@ class TestStepGains(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         plan = subprocess.run([sys.executable, '-m', 'kit', 'build', 'examples/system-d/test.json'], cwd=ROOT,
-                              capture_output=True, text=True, check=True).stdout
-        r = subprocess.run(['node', '-e', HARNESS % json.dumps(str(STEPS_JS))], input=plan, capture_output=True, text=True, timeout=30)
+                              capture_output=True, text=True, encoding='utf-8', errors='replace', check=True).stdout
+        r = subprocess.run(['node', '-e', HARNESS % json.dumps(str(STEPS_JS))], input=plan, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=30)
         if r.returncode:
             raise AssertionError(r.stderr)
         cls.data = json.loads(r.stdout)

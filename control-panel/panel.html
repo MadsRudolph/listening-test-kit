@@ -756,16 +756,21 @@ function renderNow() {
   document.querySelectorAll('.trow').forEach((d, i) => d.classList.toggle('playing', test && n.track === i));
   // sidebar status
   const o = ST.output || {}, desc = o.default_desc || '?';
-  const dev = ST.audio_device === 'auto' ? desc : ST.audio_device.replace(/^pipewire\//, '');
+  const auto = ST.audio_device === 'auto';
+  const dev = auto ? desc : (ST.audio_device_desc || ST.audio_device.replace(/^pipewire\//, ''));
+  const unknown = auto && o.unknown;            // Windows, macOS: the system default's name is not known to the panel
   const modi = outputOk(dev);
-  $('outDot').className = 'dot ' + (modi ? 'ok' : 'warn');
+  $('outDot').className = 'dot ' + (unknown ? '' : modi ? 'ok' : 'warn');
   $('outName').textContent = dev.replace(/\s*\(.*?\)\s*/g, ' ').replace(/Headphones \/ Line 1-2/, '').trim();
-  $('outSub').textContent = modi ? 'Output' : `Not the ${PLAN.output_device}`;
+  $('outSub').textContent = unknown ? (PLAN.output_device ? `Pick the ${PLAN.output_device} in Output` : 'Output')
+    : modi ? 'Output' : `Not the ${PLAN.output_device}`;
   $('mpvDot').className = 'dot ' + (ST.mpv_ok ? 'ok' : 'err'); $('mpvTxt').textContent = ST.mpv_ok ? 'Player ready' : 'Player restarting …';
   $('testPill').hidden = !ST.null_audio;
-  $('sinkInfo').innerHTML = `<span class="dot ${outputOk(desc) ? 'ok' : 'warn'}"></span>${esc(desc)}`;
-  $('sinkSub').innerHTML = `System volume <span class="mono" style="color:var(--text)">${esc(o.default_volume)}</span>${o.default_mute ? ' · <span style="color:var(--err)">muted</span>' : ''}` +
-    (outputOk(desc) ? '' : ` · on the day this must be the ${PLAN.output_device}`);
+  $('sinkInfo').innerHTML = `<span class="dot ${o.unknown ? '' : outputOk(desc) ? 'ok' : 'warn'}"></span>${esc(desc)}`;
+  $('sinkSub').innerHTML = o.unknown
+    ? 'The panel cannot read the system default on this computer: choose the interface under Panel output below.'
+    : `System volume <span class="mono" style="color:var(--text)">${esc(o.default_volume)}</span>${o.default_mute ? ' · <span style="color:var(--err)">muted</span>' : ''}` +
+      (outputOk(desc) ? '' : ` · on the day this must be the ${PLAN.output_device}`);
   if (lib) document.querySelectorAll('#albTracks .tr2').forEach(r => r.classList.toggle('on', !!n.path && n.path.endsWith(r.dataset.rel)));
   if (lib && n.gain_note) $('libGain').textContent = 'Level ' + n.gain_note;
 }

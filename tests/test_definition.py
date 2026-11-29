@@ -133,7 +133,7 @@ class TestCheck(unittest.TestCase):
     def test_bad_json_names_the_line(self):
         with tempfile.TemporaryDirectory() as t:
             f = Path(t) / 'x.json'
-            f.write_text('// a comment\n{\n  "kit": 1,\n  "test": {"title": "x"}\n  "parts": []\n}\n')
+            f.write_text('// a comment\n{\n  "kit": 1,\n  "test": {"title": "x"}\n  "parts": []\n}\n', encoding='utf-8')
             with self.assertRaises(kit.DefinitionError) as e:
                 kit.load(f)
             self.assertIn('line 5', str(e.exception))
@@ -141,7 +141,7 @@ class TestCheck(unittest.TestCase):
     def test_comments_and_urls_survive(self):
         with tempfile.TemporaryDirectory() as t:
             f = Path(t) / 'x.json'
-            f.write_text('// top\n{"a": "https://example.org/x"}\n')
+            f.write_text('// top\n{"a": "https://example.org/x"}\n', encoding='utf-8')
             self.assertEqual(kit.load(f), {'a': 'https://example.org/x'})
 
 
@@ -211,9 +211,9 @@ class TestCli(unittest.TestCase):
             out = Path(t) / 'plan.json'
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(main(['build', str(ROOT / 'examples/system-d/test.json'), '-o', str(out)]), 0)
-            self.assertEqual(json.loads(out.read_text())['test']['group'], 'Group 10')
+            self.assertEqual(json.loads(out.read_text(encoding='utf-8'))['test']['group'], 'Group 10')
             bad = Path(t) / 'bad.json'
-            bad.write_text(json.dumps({'kit': 1}))
+            bad.write_text(json.dumps({'kit': 1}), encoding='utf-8')
             err = io.StringIO()
             with contextlib.redirect_stderr(err):
                 self.assertEqual(main(['check', str(bad)]), 1)

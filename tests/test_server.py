@@ -1,6 +1,8 @@
 """Runs the control panel's tests (control-panel/tests), the Worker and form tests (tests/worker/, Node 20+), the browser tests (tests/browser/, need `npm install`
 and Chromium) and checks that web/src/plan.js is up to date."""
+import os
 import shutil
+import sys
 import subprocess
 import unittest
 from pathlib import Path
@@ -29,27 +31,29 @@ class TestServer(unittest.TestCase):
 
     def test_root_worker_config_for_the_deploy_button(self):
         import json, re
-        text = (ROOT / 'wrangler.jsonc').read_text()
+        text = (ROOT / 'wrangler.jsonc').read_text(encoding='utf-8')
         cfg = json.loads(re.sub(r'^\s*//.*$', '', text, flags=re.M))
         self.assertEqual(cfg['build']['command'], 'python3 -m kit build test.json -o web/src/plan.js')
         self.assertEqual(cfg['kv_namespaces'], [{'binding': 'RESP'}])        # no id: Cloudflare creates the store
-        self.assertIn('ADMIN_KEY=', (ROOT / '.dev.vars.example').read_text())
+        self.assertIn('ADMIN_KEY=', (ROOT / '.dev.vars.example').read_text(encoding='utf-8'))
 
     @unittest.skipUnless(shutil.which('node'), 'node not installed')
     def test_worker(self):
-        r = subprocess.run(['node', '--test', 'tests/worker/'], cwd=ROOT, capture_output=True, text=True, timeout=300)
+        r = subprocess.run(['node', '--test', 'tests/worker/'], cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace',
+                           timeout=300, env=dict(os.environ, PYTHON=sys.executable))
         self.assertEqual(r.returncode, 0, r.stdout[-4000:] + r.stderr[-2000:])
 
     def test_control_panel(self):
         import sys
         r = subprocess.run([sys.executable, '-m', 'unittest', 'discover', '-s', 'tests'], cwd=ROOT / 'control-panel',
-                           capture_output=True, text=True, timeout=300)
+                           capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300)
         self.assertEqual(r.returncode, 0, r.stdout[-3000:] + r.stderr[-3000:])
 
     @unittest.skipUnless(shutil.which('node') and (ROOT / 'node_modules/playwright-core').exists(),
                          'browser tests need `npm install` (playwright-core) and Chromium')
     def test_browser(self):
-        r = subprocess.run(['node', '--test', 'tests/browser/'], cwd=ROOT, capture_output=True, text=True, timeout=600)
+        r = subprocess.run(['node', '--test', 'tests/browser/'], cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace',
+                           timeout=600, env=dict(os.environ, PYTHON=sys.executable))
         self.assertEqual(r.returncode, 0, r.stdout[-4000:] + r.stderr[-2000:])
 
 

@@ -15,12 +15,15 @@ One local web page controls:
   * the vinyl library (albums in order, pause, seek, next/previous),
   * other media players (play/pause/next) and the audio output.
 
-Local files play through one mpv process controlled over its JSON IPC socket. Streaming players are
-controlled over D-Bus (MPRIS) with `busctl`. Settings live in panel_settings.json next to this script.
+Local files play through one mpv process controlled over its JSON IPC (a Unix socket on Linux and macOS, a named pipe
+on Windows). Streaming players are controlled over D-Bus (MPRIS) with `busctl`, on Linux only. Settings live in panel_settings.json next to this script.
 Only the Python standard library is used, plus mpv, ffmpeg, busctl and pactl (and optionally the minidsp
 CLI from minidsp-rs, which sets the MiniDSP 2x4 HD output gains over USB; see README).
 """
-import argparse, ctypes, json, math, os, re, shutil, signal, socket, subprocess, sys, threading, time, urllib.error, urllib.request, webbrowser
+import argparse, ctypes, json, math, os, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request, webbrowser
+
+IS_WIN = os.name == 'nt'
+IS_LINUX = sys.platform.startswith('linux')        # MPRIS (Spotify control) and pactl exist only here
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -100,7 +103,7 @@ def log(*a):
 
 
 def _die_with_parent():
-    """Run in the mpv child: ask Linux to stop mpv when the panel process dies (PR_SET_PDEATHSIG)."""
+    """Run in the mpv child on Linux: stop mpv when the panel process dies (PR_SET_PDEATHSIG)."""
     try:
         ctypes.CDLL('libc.so.6').prctl(1, signal.SIGTERM)
     except Exception:
@@ -134,7 +137,7 @@ def dir_ok(path, timeout=3.0):
 def run(cmd, timeout=3.0):
     """Run a small command; return stdout, or None on any failure."""
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
         return r.stdout if r.returncode == 0 else None
     except Exception:
         return None
@@ -198,6 +201,9 @@ class MiniDSPControl:
         self.last_filters = ''      # short description once a full filter load succeeded
 
     def exe(self):
+        if self.exe_name == 'minidsp':                  # on the PATH, or downloaded by `kit setup-pc --install-minidsp`
+            from kit.setup_pc import minidsp_exe
+            return minidsp_exe()
         return shutil.which(self.exe_name)
 
     def status(self, enabled):
@@ -253,7 +259,7 @@ class MiniDSPControl:
 
     def _run(self, cmd, what):
         try:
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=self.TIMEOUT)
+            r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=self.TIMEOUT)
         except subprocess.TimeoutExpired:
             raise MiniDSPError(f'{what}: no answer within {self.TIMEOUT} s (is the 2x4 HD connected over USB?)')
         except OSError as e:
@@ -458,7 +464,7 @@ class SoloLink:
 
     def key(self):
         try:
-            return self.KEY_FILE.read_text().strip()
+            return self.KEY_FILE.read_text(encoding='utf-8').strip()
         except OSError:
             return ''
 
@@ -752,7 +758,7 @@ class Store:
         self.lock = threading.RLock()
         self.s = json.loads(json.dumps(DEFAULT_SETTINGS))
         try:
-            saved = json.loads(self.path.read_text())
+            saved = json.loads(self.path.read_text(encoding='utf-8'))
             for k in self.s:
                 if k in saved:
                     self.s[k] = saved[k]
@@ -774,20 +780,20 @@ class Store:
             log('settings file unreadable, using the defaults:', e)
         self.s['track_ids'] = [t['id'] for t in PLAN['tracks']]     # so another test's file is recognised
         try:
-            self.cache = json.loads(self.cache_path.read_text())
+            self.cache = json.loads(self.cache_path.read_text(encoding='utf-8'))
         except Exception:
             self.cache = {}
 
     def save(self):
         with self.lock:
             tmp = self.path.with_suffix('.tmp')
-            tmp.write_text(json.dumps(self.s, indent=2, ensure_ascii=False) + '\n')
+            tmp.write_text(json.dumps(self.s, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
             tmp.replace(self.path)
 
     def save_cache(self):
         with self.lock:
             tmp = self.cache_path.with_suffix('.tmp')
-            tmp.write_text(json.dumps(self.cache, indent=1, ensure_ascii=False) + '\n')
+            tmp.write_text(json.dumps(self.cache, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
             tmp.replace(self.cache_path)
 
 
@@ -833,7 +839,7 @@ class Loudness:
                 cmd += ['-t', str(length)]
             cmd += ['-i', str(path), '-af', ','.join(chain), '-f', 'null', '-']
             try:
-                err = subprocess.run(cmd, capture_output=True, text=True, timeout=120).stderr
+                err = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=120).stderr
                 summ = err[err.rfind('Summary:'):]
                 lufs = float(re.search(r'I:\s+(-?[\d.]+) LUFS', summ).group(1))
                 pk = re.search(r'Peak:\s+(-?[\d.]+|-inf) dBFS', summ).group(1)
@@ -849,15 +855,84 @@ class Loudness:
 
 
 # ----------------------------------------------------------------------------------------------------
-# mpv: one long-running process, JSON IPC over a Unix socket. Restarted automatically if it dies.
+# mpv: one long-running process, JSON IPC over a Unix socket (Linux, macOS) or a named pipe (Windows).
+# Restarted automatically if it dies.
 # ----------------------------------------------------------------------------------------------------
+class UnixIpc:
+    """mpv's IPC on Linux and macOS: a Unix domain socket."""
+
+    def __init__(self, path):
+        self.s = socket.socket(socket.AF_UNIX)
+        self.s.connect(path)
+
+    def sendall(self, data):
+        self.s.sendall(data)
+
+    def lines(self):
+        yield from self.s.makefile('rb')
+
+    def close(self):
+        try:
+            self.s.close()
+        except OSError:
+            pass
+
+
+class WinPipeIpc:
+    """mpv's IPC on Windows: a named pipe, opened for overlapped I/O so that the reader thread waiting for events
+    never blocks a command being written from another thread (a plain Windows handle serialises the two)."""
+
+    def __init__(self, path):
+        import _winapi
+        self.w = _winapi
+        self.h = _winapi.CreateFile(path, _winapi.GENERIC_READ | _winapi.GENERIC_WRITE, 0, _winapi.NULL,
+                                    _winapi.OPEN_EXISTING, _winapi.FILE_FLAG_OVERLAPPED, _winapi.NULL)
+        self.wlock = threading.Lock()
+
+    def sendall(self, data):
+        with self.wlock:
+            while data:
+                ov, _ = self.w.WriteFile(self.h, data, overlapped=True)
+                n, _ = ov.GetOverlappedResult(True)
+                data = data[n:]
+
+    def _recv(self):
+        ov, err = self.w.ReadFile(self.h, 65536, overlapped=True)
+        try:
+            ov.GetOverlappedResult(True)
+        except (BrokenPipeError, OSError):
+            return b''
+        return ov.getbuffer()
+
+    def lines(self):
+        buf = b''
+        while True:
+            chunk = self._recv()
+            if not chunk:
+                return
+            buf += bytes(chunk)
+            while b'\n' in buf:
+                line, buf = buf.split(b'\n', 1)
+                yield line + b'\n'
+
+    def close(self):
+        try:
+            self.w.CloseHandle(self.h)
+        except OSError:
+            pass
+
+
 class Mpv:
     OBSERVE = ['time-pos', 'pause', 'path', 'duration', 'playlist-pos', 'playlist-count', 'idle-active',
-               'media-title', 'audio-device', 'volume-gain']
+               'media-title', 'audio-device', 'volume-gain', 'audio-device-list']
 
     def __init__(self, null_audio, device, on_event):
         self.null_audio, self.device, self.on_event = null_audio, device, on_event
-        self.sock_path = f'{os.environ.get("XDG_RUNTIME_DIR", "/tmp")}/listening-panel-mpv-{os.getpid()}.sock'
+        if IS_WIN:
+            self.sock_path = rf'\\.\pipe\listening-panel-mpv-{os.getpid()}'
+        else:
+            base = os.environ.get('XDG_RUNTIME_DIR') or tempfile.gettempdir()
+            self.sock_path = os.path.join(base, f'listening-panel-mpv-{os.getpid()}.sock')
         self.proc = self.sock = None
         self.send_lock = threading.Lock()
         self.rid = 0
@@ -869,24 +944,28 @@ class Mpv:
         self.start()
 
     def start(self):
-        if os.path.exists(self.sock_path):
+        if not IS_WIN and os.path.exists(self.sock_path):
             os.remove(self.sock_path)
         args = ['mpv', '--no-config', '--load-scripts=no', '--idle=yes', '--no-video', '--no-terminal',
                 '--force-window=no', f'--input-ipc-server={self.sock_path}', '--volume=100', '--volume-max=100',
                 '--replaygain=no', '--cache=yes', '--demuxer-max-bytes=400MiB', '--demuxer-readahead-secs=900',
                 '--keep-open=no', '--audio-display=no', '--audio-pitch-correction=no']
         args.append('--ao=null' if self.null_audio else f'--audio-device={self.device or "auto"}')
-        self.proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                     preexec_fn=_die_with_parent)
+        exe = shutil.which('mpv') or 'mpv'
+        extra = dict(preexec_fn=_die_with_parent) if IS_LINUX else {}
+        if IS_WIN:
+            extra = dict(creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        self.proc = subprocess.Popen([exe] + args[1:], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                     stderr=subprocess.DEVNULL, **extra)
         for _ in range(100):
-            if os.path.exists(self.sock_path):
+            if IS_WIN or os.path.exists(self.sock_path):
                 try:
-                    s = socket.socket(socket.AF_UNIX)
-                    s.connect(self.sock_path)
-                    self.sock = s
+                    self.sock = WinPipeIpc(self.sock_path) if IS_WIN else UnixIpc(self.sock_path)
                     break
                 except OSError:
                     pass
+            if self.proc.poll() is not None:
+                raise RuntimeError('mpv stopped right after starting (is mpv installed and working?)')
             time.sleep(0.05)
         else:
             raise RuntimeError('mpv did not start (is mpv installed?)')
@@ -897,8 +976,7 @@ class Mpv:
         log('mpv started, pid', self.proc.pid, '(null audio)' if self.null_audio else '')
 
     def _reader(self):
-        f = self.sock.makefile('rb')
-        for line in f:
+        for line in self.sock.lines():
             try:
                 m = json.loads(line)
             except ValueError:
@@ -986,7 +1064,9 @@ class Mpv:
             self.proc.wait(2)
         except Exception:
             self.proc.kill()
-        if os.path.exists(self.sock_path):
+        if self.sock:
+            self.sock.close()
+        if not IS_WIN and os.path.exists(self.sock_path):
             os.remove(self.sock_path)
 
 
@@ -1420,6 +1500,10 @@ class Panel:
 
     def _play_stream(self, i, cancel):
         t = self.s['tracks'][i]
+        if not IS_LINUX:
+            self._fail(cancel, f'Track {i + 1} is a stream: the panel can only control Spotify and other players on Linux. '
+                               'Use a local file for this track (Tracks view → Local).')
+            return False
         name = self.resolve_player(t.get('player', ''))
         if not name:
             self._fail(cancel, f'Track {i + 1}: player "{family(t.get("player", "")) or "?"}" is not running. '
@@ -1851,6 +1935,9 @@ class Panel:
             return {}
 
     def _output(self):
+        if not IS_LINUX:          # no pactl: the panel knows only the device it plays to itself (Output view)
+            return dict(default_name='', default_desc='System default output', default_volume='?', default_mute=False,
+                        unknown=True)
         default = (run(['pactl', 'get-default-sink']) or '').strip()
         sinks = self._sinks()
         d = next((s for s in sinks.values() if s.get('name') == default), {})
@@ -1859,8 +1946,11 @@ class Panel:
                     default_volume=vols[0] if vols else '?', default_mute=d.get('mute', False))
 
     def devices(self):
+        """mpv's own device list: works on every OS (pipewire/… on Linux, wasapi/… on Windows, coreaudio/… on macOS).
+        On Linux the PipeWire entries are kept when there are any, as before."""
         lst = self.mpv.get('audio-device-list') or []
-        return [d for d in lst if d['name'] in ('auto',) or d['name'].startswith('pipewire/')]
+        pw = [d for d in lst if d['name'].startswith('pipewire/')]
+        return [d for d in lst if d['name'] == 'auto'] + (pw or [d for d in lst if d['name'] != 'auto'])
 
     # ---------- status for the page ----------
     def status(self):
@@ -1904,6 +1994,9 @@ class Panel:
         return dict(now=now, tracks=tracks, mpv_ok=self.mpv.alive, null_audio=self.null_audio,
                     library_root=self.lib['root'], output=self.output_cache,
                     audio_device=self.s.get('audio_device', 'auto'),
+                    audio_device_desc=next((d.get('description', '') for d in (self.mpv.props.get('audio-device-list') or [])
+                                            if d.get('name') == self.s.get('audio_device')), ''),
+                    platform='windows' if IS_WIN else 'linux' if IS_LINUX else 'macos',
                     minidsp=self.minidsp.status(self.s.get('minidsp_auto', False)),
                     mpv_device=pr.get('audio-device'))
 
@@ -2081,6 +2174,11 @@ def make_handler(panel):
 
 
 def main():
+    for stream in (sys.stdout, sys.stderr):               # a Windows console must never crash on "Ω" or "→"
+        try:
+            stream.reconfigure(errors='replace')
+        except (AttributeError, ValueError):
+            pass
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--port', type=int, default=8771)
     ap.add_argument('--test', '--null-audio', dest='null_audio', action='store_true',
@@ -2112,7 +2210,8 @@ def main():
     def _quit(*_):
         raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, _quit)                # closing the terminal or `kill` also stops mpv cleanly
-    signal.signal(signal.SIGHUP, _quit)
+    if hasattr(signal, 'SIGHUP'):                       # not on Windows
+        signal.signal(signal.SIGHUP, _quit)
     print(f'\nControl panel running at {url}  (Ctrl+C to quit)\n', flush=True)
     if not a.no_browser:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()

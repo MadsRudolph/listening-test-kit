@@ -84,7 +84,7 @@ class TestNumbers(unittest.TestCase):
         self.assertEqual(files, ['fig_A_overall.png', 'fig_A_profile.png', 'fig_B.png'])
         for f in files + ['numbers.txt', 'report.html']:
             self.assertGreater((out / f).stat().st_size, 1000, f)
-        html = (out / 'report.html').read_text()
+        html = (out / 'report.html').read_text(encoding='utf-8')
         self.assertIn('data:image/png;base64,', html)
         self.assertIn('System D listening test · results', html)
 
@@ -93,7 +93,7 @@ class TestNumbers(unittest.TestCase):
         other = Path(self.tmp.name) / 'r2.csv'
         fake_csv(other, sessions=(4,), day='2026-11-27', seed=2)
         both = Path(self.tmp.name) / 'both.csv'
-        both.write_text(self.csv.read_text() + ''.join(other.read_text().splitlines(True)[1:]))
+        both.write_text(self.csv.read_text(encoding='utf-8') + ''.join(other.read_text(encoding='utf-8').splitlines(True)[1:]))
         lines, _ = A.analyze(PLAN, both, Path(self.tmp.name) / 'o2')
         text = '\n'.join(lines)
         self.assertIn('Comparison by day: 2026-11-27 | 2026-11-30', text)
@@ -112,7 +112,7 @@ class TestAgainstTheOriginalAnalysis(unittest.TestCase):
 
     def test_same_numbers(self):
         for d in results_dirs():
-            old = (d / 'numbers.txt').read_text()
+            old = (d / 'numbers.txt').read_text(encoding='utf-8')
             csv_file = next(d.glob('listening_results_*.csv'))
             res = A.Results(PLAN, A.load_rows(csv_file))
             new = '\n'.join(A.numbers(PLAN, res, csv_file.name))

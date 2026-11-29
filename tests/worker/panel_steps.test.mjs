@@ -6,10 +6,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import vm from 'node:vm';
-import { ROOT } from './harness.mjs';
+import { PYTHON, ROOT } from './harness.mjs';
 
 const { execFileSync } = await import('node:child_process');
-const build = def => JSON.parse(execFileSync('python3', ['-m', 'kit', 'build', def], { cwd: ROOT }).toString());
+const build = def => JSON.parse(execFileSync(PYTHON, ['-m', 'kit', 'build', def], { cwd: ROOT }).toString());
 const SYSD = build('examples/system-d/test.json'), XO = build('examples/crossover-demo/test.json');
 
 const mod = { exports: {} };

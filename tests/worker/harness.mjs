@@ -7,6 +7,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+// the Python to run the kit with: the one the test runner passes, else python3 (python on Windows)
+export const PYTHON = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 export const KEY = 'test-admin-key';
 
 export class FakeKV {
@@ -37,7 +39,7 @@ export async function loadWorker({ definition, file } = {}) {
   if (file) return import(pathToFileURL(file).href + `?v=${n++}`);
   const dir = mkdtempSync(join(tmpdir(), 'kit-worker-'));
   copyFileSync(join(ROOT, 'web/src/worker.js'), join(dir, 'worker.js'));
-  execFileSync('python3', ['-m', 'kit', 'build', resolve(ROOT, definition), '-o', join(dir, 'plan.js')], { cwd: ROOT, stdio: 'pipe' });
+  execFileSync(PYTHON, ['-m', 'kit', 'build', resolve(ROOT, definition), '-o', join(dir, 'plan.js')], { cwd: ROOT, stdio: 'pipe' });
   return import(pathToFileURL(join(dir, 'worker.js')).href);
 }
 
