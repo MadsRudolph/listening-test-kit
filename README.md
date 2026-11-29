@@ -1,7 +1,9 @@
 # Listening-test kit
 
-Run a blind loudspeaker listening test with a phone in every listener's hand, and nobody touching the
-DSP between samples.
+Run a blind loudspeaker listening test with a phone in every listener's hand: hidden, balanced sample orders,
+an operator panel that says what to set and what to play, and results with the hidden conditions decoded.
+It works with any loudspeaker and any amplifier or DSP: the operator changes the settings by hand. A MiniDSP
+2x4 HD on USB can optionally take over the level changes, which also allows a listener to run a test alone.
 
 > **Status: work in progress.** The code here runs a complete test, but it is still written for one test:
 > the System D loudspeaker of Group 10 in DTU course 34870 Electroacoustics (autumn 2026). It was used in the
@@ -11,12 +13,13 @@ DSP between samples.
 ## What it does today
 
 - **Control panel** (`control-panel/`): a small local web app on the PC outside the listening room. It plays the
-  test tracks (local files levelled to −23 LUFS, or Spotify), walks the operator through each session step by
-  step with balanced blind orders, and sets a **MiniDSP 2x4 HD** over USB (output gains and the crossover) with
-  [minidsp-rs](https://github.com/mrene/minidsp-rs).
+  test tracks (local files levelled to −23 LUFS, or Spotify) and walks the operator through each session step by
+  step with balanced blind orders: what to set, what to play, when to rate.
+- **Optional MiniDSP automation**: with a MiniDSP 2x4 HD on USB the panel sets the output gains (and can load a
+  crossover) by itself, using [minidsp-rs](https://github.com/mrene/minidsp-rs). Off by default.
 - **Phone form and server** (`web/`): a Cloudflare Worker. Listeners answer on their phones. The results page
-  and CSV fill in the blind conditions. In a **solo round** one listener sits alone in the room and the
-  phone drives the panel. The **tune page** lets that listener set the levels by ear and save a favourite setting.
+  and CSV fill in the blind conditions. With the MiniDSP automation on, a **solo round** lets one listener sit alone
+  in the room and drive the panel from the phone, and the **tune page** lets them set the levels by ear.
 - **Paper backup**: questionnaire and operator sheet (`*.tex`/`*.pdf`), check tones for a multimeter check of
   the DSP filters, `make_excerpts.py` to cut and level the excerpts.
 
@@ -28,20 +31,20 @@ python3 control_panel.py --test        # opens http://127.0.0.1:8771, plays to a
 python3 -m unittest discover -s tests  # 57 tests, no network or hardware
 ```
 
-Needs Python 3, `mpv`, `ffmpeg`. The full setup (MiniDSP, the phone server) is in
+Needs Python 3, `mpv`, `ffmpeg`. The full setup (the phone server, and the optional MiniDSP) is in
 [control-panel/README.md](control-panel/README.md). The test it is written for is described in
 [EXAMPLE_SYSTEM_D.md](EXAMPLE_SYSTEM_D.md).
 
 ## Test definitions (phase 1)
 
-A test is described in **one file**: the loudspeaker's design settings, what the MiniDSP sets over USB and what
-the operator changes by hand, the tracks, the questions, and each part with its hidden conditions and sample
-orders. The worked example is [examples/system-d/test.json](examples/system-d/test.json).
+A test is described in **one file**: the settings a condition can change (a level, a resistor, a vent) and their
+design values, the tracks, the questions, and each part with its hidden conditions and sample orders. Every
+change is made by hand unless the optional `"automation"` section hands some settings to a device. The worked example is [examples/system-d/test.json](examples/system-d/test.json).
 
 ```
 python3 -m kit check examples/system-d/test.json              # plain-language list of anything wrong, or a summary
 python3 -m kit build examples/system-d/test.json -o plan.json  # the expanded plan the kit runs from
-python3 -m unittest discover -s tests -t .                    # 40 tests
+python3 -m unittest discover -s tests -t .                    # 48 tests
 ```
 
 Leave out a part's `"orders"` and the kit makes balanced ones (a Williams design, or rotations when a condition

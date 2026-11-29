@@ -2,8 +2,8 @@
 
 Dedicated public repo since 29-Nov-2026 (`MadsRudolph/listening-test-kit`).
 
-**Goal:** turn the Group 10 listening test (control panel + phone form + MiniDSP over USB + results) into a
-kit that any 34870 group can use for its own loudspeaker. Present it to the course staff **after the
+**Goal:** turn the Group 10 listening test (control panel + phone form + results, with the MiniDSP over USB as an
+optional extra) into a kit that any 34870 group can use for its own loudspeaker. Present it to the course staff **after the
 oral exam (9–10 Dec)** with a live demo in the IEC room, a guide and a short deck.
 
 **Decided (29-Nov):**
@@ -32,21 +32,30 @@ domain. It is spread over about 4,900 lines in the panel, the server, the form a
 
 ```jsonc
 {
-  "title": "System D listening test", "course": "34870", "group": "Group 10",
-  "dsp": { "type": "minidsp-2x4hd", "outputs": { "woofer": 0, "midtw": 1 }, "design": { "woofer": -5.8, "midtw": 0 } },
-  "tracks": [ { "id": "t1", "name": "Track 1", "about": "female vocal", "file": "…", "spotify": "…", "start": "1:10", "length": 90 } ],
+  "kit": 1,
+  "test": { "title": "System D listening test", "course": "34870", "group": "Group 10" },
+  "settings": { "woofer": { "label": "Woofer level", "unit": "dB", "range": [-18, 0] },
+                "Rp":     { "label": "Rp (tweeter series resistor)" } },
+  "design":   { "woofer": -5.8, "Rp": "8.2 Ω" },
+  "automation": { "minidsp_2x4hd": { "woofer": 0 } },          // optional: leave out and everything is by hand
+  "tracks": [ { "id": "track1", "name": "Track 1", "about": "female vocal", "file": "…", "start": 11, "length": 70 } ],
   "parts": [
-    { "id": "A", "kind": "rate",    "tracks": ["t1","t2","t3","t4"], "questions": ["bass_amount","bass_quality","natural","treble_amount","treble_smooth","clarity","overall"] },
-    { "id": "B", "kind": "blind",   "play": ["t2","t3"], "questions": ["bass_amount","overall"], "ask_best": true,
-      "conditions": { "L": { "woofer": -11.6 }, "D": { "woofer": -5.8 }, "H": { "woofer": 0 } }, "samples": ["D","D","L","H"] },
-    { "id": "C", "kind": "blind",   "play": ["t4","t2"], "questions": ["treble_amount","treble_smooth","overall"], "ask_pref": true,
-      "conditions": { "R8": { "by_hand": "Rp 8.2 Ω" }, "R3": { "by_hand": "Rp 3.3 Ω" } }, "samples": ["R8","R3"] }
+    { "id": "A", "kind": "rate",  "tracks": ["track1", "…"], "questions": ["bass_amount", "…", "overall"] },
+    { "id": "B", "kind": "blind", "play": ["track2", "track3"], "questions": ["bass_amount", "overall"], "final": "best",
+      "conditions": { "L": { "set": { "woofer": -11.6 } }, "D": {}, "H": { "set": { "woofer": 0 } } },
+      "samples": ["D", "D", "L", "H"] },
+    { "id": "C", "kind": "blind", "play": ["track4", "track2"], "questions": ["treble_amount", "overall"], "final": "preference",
+      "conditions": { "R8": {}, "R3": { "set": { "Rp": "3.3 Ω" } } }, "samples": ["R8", "R3"] }
   ]
 }
 ```
 
-- **Conditions** are either **set over USB** (gain per DSP output, later maybe a preset) or **by hand** (a text the operator
-  sees, then "✓ Set done"). Every kind of change a group needs then fits one of these two.
+- **The core is the blind test, not the hardware.** A condition is "the design plus these changes", and by default
+  the operator makes every change by hand: the panel says what to set and waits for "✓ Set done". So the kit
+  works with any loudspeaker, amplifier or DSP.
+- **Automation is an optional add-on.** The `"automation"` section hands some settings to a device; today the
+  MiniDSP 2x4 HD over USB for gains. It saves the operator work and makes **solo rounds** possible (nobody outside).
+  The checker refuses a solo part that still needs a change by hand. More devices can be added later the same way.
 - **Orders** are generated, not typed: balanced across sessions (Latin square) for group sessions, random per round
   when solo. The server keeps the order; the page and the phone never see it.
 - **Question library** with the scales (amount −2..+2, quality 1–5, overall 0–10), plus free text, so a group picks
@@ -58,12 +67,12 @@ domain. It is spread over about 4,900 lines in the panel, the server, the form a
 | # | Phase | Result | Done when |
 |---|---|---|---|
 | 0 | **Freeze** | tag the current version `v0-group10`; it keeps working for any more sessions of ours | tag pushed |
-| 1 ✅ | **Test format** (done 29-Nov: `kit/`, `examples/system-d/test.json`, 40 tests; all 97 recorded hidden conditions decode the same) | schema + validator + `tests/system-d.json` (our test) | the engine produces **exactly** our current orders, and re-reading the 18-Nov and 26-Nov CSVs gives the same decoded results (regression tests) |
+| 1 ✅ | **Test format** (done 29-Nov: `kit/`, `examples/system-d/test.json`, 48 tests; all 97 recorded hidden conditions decode the same; settings by hand by default, MiniDSP as optional automation) | schema + validator + `tests/system-d.json` (our test) | the engine produces **exactly** our current orders, and re-reading the 18-Nov and 26-Nov CSVs gives the same decoded results (regression tests) |
 | 2 | **Server** | the Worker reads the definition: validation, orders, results page, CSV, solo, tune | all current server behaviour reproduced from `system-d.json`; second example test (e.g. a 2-condition crossover test) also works |
 | 3 | **Phone form** | the form and tune page are built from the definition | our form looks and behaves as now; the second example works without code changes |
-| 4 | **Control panel** | Steps, Tracks and Solo views built from the definition; USB vs by-hand conditions | rehearsal (`--test`) of both examples; a real run in the IEC room |
+| 4 | **Control panel** | Steps, Tracks and Solo views built from the definition; every change by hand, unless automation is configured (then the MiniDSP view and solo mode appear) | rehearsal (`--test`) of both examples; a real run in the IEC room |
 | 5 | **Analysis** | generic `kit analyze` → figures + a short PDF report per test | our 26-Nov figures reproduced |
-| 6 | **Setup for a new course** | `kit deploy` (creates KV, Durable Object, admin key, deploys to the course's Cloudflare) + `kit setup-pc` (mpv, ffmpeg, minidsp-rs, udev) | done from scratch on a **fresh** Cloudflare account and a clean user on the laptop, following only the guide |
+| 6 | **Setup for a new course** | `kit deploy` (creates KV, Durable Object, admin key, deploys to the course's Cloudflare) + `kit setup-pc` (mpv, ffmpeg; minidsp-rs + udev only with `--minidsp`) | done from scratch on a **fresh** Cloudflare account and a clean user on the laptop, following only the guide |
 | 7 | **Docs** | teacher guide (what it is, cost 0, privacy), group guide (write your test file), operator guide (session day), troubleshooting; operator sheet + paper questionnaire generated from the definition | a group that never saw it can set up a test from the docs alone |
 | 8 | **Product polish** | name, licence, nothing personal (no domain, names, keys), screenshots, one install command | clean `git clone` → working demo in `--test` mode |
 | 9 | **Pitch** | 10-min live demo script for the IEC room, short deck, one-page handout; our results as the case study | rehearsed once end to end |
@@ -82,7 +91,7 @@ before the January course starts. Phase 1 matters most, because every later phas
 - **Music:** Spotify needs a logged-in account and cannot be levelled or made mono, so local files (cut with
   `make_excerpts.py` to −23 LUFS) are the recommended source. Copyright: groups bring their own files and
   nothing goes in the repo.
-- **Other DSPs:** only the MiniDSP 2x4 HD is automated. Without it, every condition falls back to "by hand"
-  (the operator is told what to set), so the kit still works with any amplifier or DSP.
-- **Hardware the course owns:** the kit assumes the IEC room's MiniDSP 2x4 HD, a USB DAC and the amplifier. Write down the
-  exact chain once and put it in the teacher guide.
+- **Hardware:** none is required. The MiniDSP 2x4 HD automation is optional and off by default; other devices could be
+  added as automation later if the course has them. In the pitch, show the kit by hand first, then the MiniDSP as the extra.
+- **Hardware the course owns:** document the IEC room's chain once (USB DAC, amplifier, and the MiniDSP 2x4 HD
+  for the optional automation) in the teacher guide, so groups know what is already there.

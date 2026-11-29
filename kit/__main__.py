@@ -11,16 +11,18 @@ def summary(plan):
     t = plan['test']
     lines = [f'{t["title"]}' + (f' · {t["group"]}' if t.get('group') else '') + (f' · {t["course"]}' if t.get('course') else ''),
              f'  {len(plan["tracks"])} tracks, {len(plan["sessions"]["seats"])} seats per session'
-             + (', solo rounds possible' if plan['sessions'].get('solo') else '')]
+             + (', solo rounds possible' if plan['sessions'].get('solo') and any(p['solo'] for p in plan['parts']) else ''),
+             '  automation: ' + (', '.join(f'{dev} sets {", ".join(m)}' for dev, m in plan['automation'].items())
+                                 or 'none, every change by hand')]
     for p in plan['parts']:
         head = f'  Part {p["id"]} ({p["kind"]})' + ('' if p['enabled'] else ' [off]') + (' [optional]' if p['optional'] else '')
         if p['kind'] == 'rate':
             lines.append(f'{head}: {len(p["items"])} tracks × {len(p["questions"])} questions')
             continue
-        by_hand = [c for c, v in p['conditions'].items() if not v['usb']]
+        by_hand = [c for c, v in p['conditions'].items() if v['by_hand']]
         lines.append(f'{head}: samples {" ".join(p["samples"])}, {len(p["orders"])} order rows'
                      + (' (made by the kit)' if p['orders_generated'] else '')
-                     + (f'; by hand: {", ".join(by_hand)}' if by_hand else '; all set over USB')
+                     + (f'; by hand: {", ".join(by_hand)}' if by_hand else '; no hand needed')
                      + ('' if p['solo'] else '; not in solo rounds'))
     return '\n'.join(lines)
 

@@ -13,20 +13,21 @@
     "room": "IEC listening room"
   },
 
-  // What the MiniDSP 2x4 HD can set over USB. Gains in dB; "range" limits the tune-by-ear page.
-  "outputs": {
-    "woofer": { "label": "Out 1 · woofer", "minidsp_output": 0, "range": [-18, 0] },
-    "midtw":  { "label": "Out 2 · mid + tweeter", "minidsp_output": 1, "range": [-6, 0] }
-  },
-  // Things the operator changes by hand (the kit tells them what to set and waits for "Set done").
-  "by_hand": {
-    "Rp":   { "label": "Rp (tweeter series resistor)" },
-    "vent": { "label": "Vent" }
+  // Everything a condition can change. By default the operator sets these by hand: the panel says what to set
+  // and waits for "Set done". Numbers need a "unit"; "range" keeps them within safe limits.
+  "settings": {
+    "woofer": { "label": "Woofer level (MiniDSP Out 1 gain)", "unit": "dB", "range": [-18, 0] },
+    "midtw":  { "label": "Mid + tweeter level (MiniDSP Out 2 gain)", "unit": "dB", "range": [-6, 0] },
+    "Rp":     { "label": "Rp (tweeter series resistor)" },
+    "vent":   { "label": "Vent" }
   },
   // The loudspeaker as designed. Every condition below is the design plus its own changes.
-  "design": {
-    "gains":   { "woofer": -5.8, "midtw": 0 },
-    "by_hand": { "Rp": "8.2 Ω", "vent": "one open (160 mm), the other plugged" }
+  "design": { "woofer": -5.8, "midtw": 0, "Rp": "8.2 Ω", "vent": "one open (160 mm), the other plugged" },
+
+  // Optional: let a device set some settings by itself. Leave this out and everything is set by hand.
+  // Here a MiniDSP 2x4 HD on USB sets the two gains (output 0 = Out 1); Rp and the vent stay by hand.
+  "automation": {
+    "minidsp_2x4hd": { "woofer": 0, "midtw": 1 }
   },
 
   "sessions": {
@@ -72,11 +73,11 @@
       "questions": ["bass_amount", "overall"],
       "comment": true,
       "conditions": {
-        "L": { "label": "bass −5.8 dB", "gains": { "woofer": -11.6 },
-               "history": [ { "until": "2026-11-26", "gains": { "woofer": -7.8 } } ] },
+        "L": { "label": "bass −5.8 dB", "set": { "woofer": -11.6 },
+               "history": [ { "until": "2026-11-26", "set": { "woofer": -7.8 } } ] },
         "D": { "label": "the design" },
-        "H": { "label": "bass +5.8 dB", "gains": { "woofer": 0 },
-               "history": [ { "until": "2026-11-26", "gains": { "woofer": -3.8 } } ] }
+        "H": { "label": "bass +5.8 dB", "set": { "woofer": 0 },
+               "history": [ { "until": "2026-11-26", "set": { "woofer": -3.8 } } ] }
       },
       "samples": ["D", "D", "L", "H"],
       "orders": ["DLDH", "HDLD", "DHLD", "LDHD", "DHDL", "DLHD"],
@@ -89,7 +90,7 @@
       "sample_ids": ["X", "Y"],
       "conditions": {
         "R8": { "label": "Rp 8.2 Ω (the design)" },
-        "R3": { "label": "Rp 3.3 Ω", "by_hand": { "Rp": "3.3 Ω" } }
+        "R3": { "label": "Rp 3.3 Ω", "set": { "Rp": "3.3 Ω" } }
       },
       "samples": ["R8", "R3"],
       "orders": [["R8", "R3"], ["R3", "R8"], ["R8", "R3"], ["R3", "R8"], ["R8", "R3"], ["R3", "R8"]],
@@ -103,7 +104,7 @@
       "questions": [],
       "conditions": {
         "open":    { "label": "vent open (the design)" },
-        "plugged": { "label": "both vents plugged", "by_hand": { "vent": "both plugged" } }
+        "plugged": { "label": "both vents plugged", "set": { "vent": "both plugged" } }
       },
       "samples": ["open", "plugged"],
       "orders": [["open", "plugged"], ["plugged", "open"], ["open", "plugged"], ["plugged", "open"], ["open", "plugged"], ["plugged", "open"]],

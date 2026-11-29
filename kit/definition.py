@@ -3,7 +3,9 @@ the control panel and the analysis all read.
 
     plan = build(load('examples/system-d/test.json'))      # raises DefinitionError with every problem found
 
-The plan is plain JSON: no logic is needed to use it, only lookups. The one rule shared by every part of the
+A test is a set of *settings* (anything a condition changes: a gain, a resistor, a vent) that the operator sets
+by hand. *Automation* is optional: a device such as a MiniDSP 2x4 HD can take over some settings, which is what
+makes solo rounds possible. The plan is plain JSON: no logic is needed to use it, only lookups. The one rule shared by every part of the
 kit is the order row of a group session, ((session - 1) mod rows) + 1; see condition_for().
 """
 import copy
@@ -21,8 +23,10 @@ FINALS = ('best', 'preference', 'none')
 RE_PART = re.compile(r'^[A-Z]$')
 RE_ID = re.compile(r'^[a-z][a-z0-9_]{0,30}$')
 RE_COND = re.compile(r'^[A-Za-z0-9]{1,12}$')
+RE_SET = re.compile(r'^[A-Za-z][A-Za-z0-9_]{0,30}$')
 RE_DATE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
 MINIDSP_OUTPUTS = 4                    # the 2x4 HD has outputs 0..3
+AUTOMATION = ('minidsp_2x4hd',)        # devices the kit can drive (optional)
 
 
 class DefinitionError(ValueError):
@@ -66,25 +70,21 @@ class _Checker:
             return []
         return v
 
-    def gains(self, g, where, outputs):
-        for k, v in self.obj(g, where).items():
-            if k not in outputs:
-                self.err(f'{where}: "{k}" is not one of the outputs ({", ".join(outputs) or "none defined"})')
-            elif not _num(v):
-                self.err(f'{where}: the gain for "{k}" must be a number in dB')
-            else:
-                lo, hi = outputs[k].get('range', [-18, 0])
-                if not lo <= v <= hi:
-                    self.err(f'{where}: {k} {v:g} dB is outside its range {lo:g}..{hi:g} dB')
-                if abs(v * 10 - round(v * 10)) > 1e-6:
-                    self.err(f'{where}: {k} {v:g} dB has more than one decimal (the MiniDSP takes 0.1 dB steps)')
-
-    def by_hand(self, b, where, known):
-        for k, v in self.obj(b, where).items():
-            if k not in known:
-                self.err(f'{where}: "{k}" is not one of the by-hand settings ({", ".join(known) or "none defined"})')
-            elif not isinstance(v, str) or not v.strip():
-                self.err(f'{where}: the value for "{k}" must be a text the operator can read, e.g. "3.3 Ω"')
+    def values(self, v, where, settings):
+        """A {setting: value} map: known settings, numbers for settings with a unit (within range), text otherwise."""
+        for k, val in self.obj(v, where).items():
+            st = settings.get(k)
+            if st is None:
+                self.err(f'{where}: "{k}" is not one of the settings ({", ".join(settings) or "none defined"})')
+            elif st.get('unit'):
+                if not _num(val):
+                    self.err(f'{where}: {k} must be a number in {st["unit"]}')
+                elif 'range' in st and isinstance(st['range'], list) and len(st['range']) == 2:
+                    lo, hi = st['range']
+                    if not lo <= val <= hi:
+                        self.err(f'{where}: {k} {val:g} {st["unit"]} is outside its range {lo:g}..{hi:g}')
+            elif not isinstance(val, str) or not val.strip():
+                self.err(f'{where}: {k} must be a text the operator can read, e.g. "3.3 Ω"')
 
 
 def check(d):
@@ -98,39 +98,61 @@ def check(d):
     if not isinstance(t.get('title'), str) or not t.get('title', '').strip():
         c.err('"test" needs a "title"')
 
-    outputs = c.obj(d.get('outputs', {}), '"outputs"')
-    used = Counter()
-    for name, o in outputs.items():
-        o = c.obj(o, f'output "{name}"')
-        if not RE_ID.match(name):
-            c.err(f'output name "{name}": use lower-case letters, digits and _ (e.g. "woofer")')
-        idx = o.get('minidsp_output')
-        if not (isinstance(idx, int) and not isinstance(idx, bool) and 0 <= idx < MINIDSP_OUTPUTS):
-            c.err(f'output "{name}": "minidsp_output" must be 0..{MINIDSP_OUTPUTS - 1} (Out 1 is 0)')
-        else:
-            used[idx] += 1
-        rg = o.get('range', [-18, 0])
-        if not (isinstance(rg, list) and len(rg) == 2 and all(_num(x) for x in rg) and rg[0] < rg[1]):
-            c.err(f'output "{name}": "range" must be [lowest, highest] in dB, e.g. [-18, 0]')
-            o['range'] = [-18, 0]
-        elif rg[1] > 0:
-            c.err(f'output "{name}": the range goes above 0 dB; the kit never raises a gain above 0 dB')
-    for idx, n in used.items():
-        if n > 1:
-            c.err(f'two outputs use MiniDSP output {idx}')
-    known_bh = c.obj(d.get('by_hand', {}), '"by_hand"')
-
+    settings = c.obj(d.get('settings', {}), '"settings"')
+    for name, st in settings.items():
+        st = c.obj(st, f'setting "{name}"')
+        if not RE_SET.match(name):
+            c.err(f'setting name "{name}": letters, digits and _ (e.g. "woofer", "Rp")')
+        if not st.get('label'):
+            c.err(f'setting "{name}": needs a "label" (what the operator reads, e.g. "Woofer level")')
+        rg = st.get('range')
+        if rg is not None:
+            if not st.get('unit'):
+                c.err(f'setting "{name}": a "range" needs a "unit" (e.g. "dB")')
+            if not (isinstance(rg, list) and len(rg) == 2 and all(_num(x) for x in rg) and rg[0] < rg[1]):
+                c.err(f'setting "{name}": "range" must be [lowest, highest], e.g. [-18, 0]')
+                st.pop('range', None)
     design = c.obj(d.get('design'), '"design"')
-    dg = c.obj(design.get('gains', {}), '"design" "gains"')
-    c.gains(dg, 'design gains', outputs)
-    for name in outputs:
-        if name not in dg:
-            c.err(f'"design" "gains" has no value for output "{name}"')
-    db = c.obj(design.get('by_hand', {}), '"design" "by_hand"')
-    c.by_hand(db, 'design by_hand', known_bh)
-    for name in known_bh:
-        if name not in db:
-            c.err(f'"design" "by_hand" has no value for "{name}" (the operator must know the starting setting)')
+    c.values(design, 'design', settings)
+    for name in settings:
+        if name not in design:
+            c.err(f'"design" has no value for "{name}" (every condition starts from the design)')
+
+    auto = c.obj(d.get('automation', {}), '"automation"')
+    automated = {}
+    for dev, mapping in auto.items():
+        if dev not in AUTOMATION:
+            c.err(f'automation "{dev}" is not supported (supported: {", ".join(AUTOMATION)}); leave it out to set everything by hand')
+            continue
+        used = Counter()
+        for name, idx in c.obj(mapping, f'automation "{dev}"').items():
+            st = settings.get(name)
+            if st is None:
+                c.err(f'automation {dev}: "{name}" is not one of the settings')
+                continue
+            if st.get('unit') != 'dB':
+                c.err(f'automation {dev}: "{name}" must be a gain setting ("unit": "dB") to be set by the MiniDSP')
+            if not (isinstance(idx, int) and not isinstance(idx, bool) and 0 <= idx < MINIDSP_OUTPUTS):
+                c.err(f'automation {dev}: "{name}" needs a MiniDSP output 0..{MINIDSP_OUTPUTS - 1} (Out 1 is 0)')
+            else:
+                used[idx] += 1
+            rg = st.get('range')
+            if not (isinstance(rg, list) and len(rg) == 2):
+                c.err(f'automation {dev}: "{name}" needs a "range" so the kit knows the safe limits')
+            elif rg[1] > 0:
+                c.err(f'automation {dev}: the range of "{name}" goes above 0 dB; the kit never raises a gain above 0 dB')
+            if name in automated:
+                c.err(f'"{name}" is automated twice')
+            automated[name] = dev
+        for idx, n in used.items():
+            if n > 1:
+                c.err(f'automation {dev}: two settings use MiniDSP output {idx}')
+
+    def check_auto_values(vals, where):
+        for k, v in (vals or {}).items():
+            if automated.get(k) == 'minidsp_2x4hd' and _num(v) and abs(v * 10 - round(v * 10)) > 1e-6:
+                c.err(f'{where}: {k} {v:g} dB has more than one decimal (the MiniDSP takes 0.1 dB steps)')
+    check_auto_values(design, 'design')
 
     s = c.obj(d.get('sessions'), '"sessions"')
     seats = c.lst(s.get('seats'), '"sessions" "seats"')
@@ -208,20 +230,21 @@ def check(d):
         if not p.get('play'):
             c.err(f'{where}: "play" needs at least one track (what every sample plays)')
         conds = c.obj(p.get('conditions'), f'{where} "conditions"')
-        usb_only = True
+        all_auto = True
         for cn, cd in conds.items():
             cd = c.obj(cd, f'{where} condition "{cn}"')
             if not RE_COND.match(cn):
                 c.err(f'{where}: condition name "{cn}": letters and digits only, at most 12')
-            c.gains(cd.get('gains', {}), f'{where} condition {cn}', outputs)
-            c.by_hand(cd.get('by_hand', {}), f'{where} condition {cn}', known_bh)
-            if cd.get('by_hand'):
-                usb_only = False
+            sets = cd.get('set', {})
+            c.values(sets, f'{where} condition {cn}', settings)
+            check_auto_values(sets, f'{where} condition {cn}')
+            if any(k not in automated for k in c.obj(sets, f'{where} condition {cn} "set"')):
+                all_auto = False
             for h in c.lst(cd.get('history', []), f'{where} condition {cn} "history"'):
                 h = c.obj(h, f'{where} condition {cn} history entry')
                 if not (isinstance(h.get('until'), str) and RE_DATE.match(h['until'])):
                     c.err(f'{where} condition {cn}: each history entry needs "until": "YYYY-MM-DD"')
-                c.gains(h.get('gains', {}), f'{where} condition {cn} history', outputs)
+                c.values(h.get('set', {}), f'{where} condition {cn} history', settings)
         samples = c.lst(p.get('samples'), f'{where} "samples"')
         for sm in samples:
             if sm not in conds:
@@ -245,8 +268,9 @@ def check(d):
                     c.err(f'{where}: order row {k} ({_show(row)}) is not a reordering of the samples ({_show(samples)})')
         if p.get('final', 'none') not in FINALS:
             c.err(f'{where}: "final" must be "best", "preference" or "none"')
-        if p.get('solo') is True and not usb_only:
-            c.err(f'{where}: "solo": true needs every condition set over USB; a by-hand change needs someone outside')
+        if p.get('solo') is True and not all_auto:
+            c.err(f'{where}: "solo": true needs every change done by automation (e.g. the MiniDSP); '
+                  'a change by hand needs someone outside the room')
         if p.get('solo') not in (None, True, False, 'optional'):
             c.err(f'{where}: "solo" must be true, false or "optional"')
     if len(set(pids)) != len(pids):
@@ -278,10 +302,12 @@ def build(d):
     tracks = d['tracks']
     tix = {t['id']: i for i, t in enumerate(tracks)}
     rating = {**Q.RATING, **d.get('questions', {})}
-    design = {'gains': dict(d['design']['gains']), 'by_hand': dict(d['design'].get('by_hand', {}))}
+    design = dict(d['design'])
+    automation = d.get('automation', {})
+    automated = {k: dev for dev, m in automation.items() for k in m}
     plan = {
-        'kit': KIT_VERSION, 'test': d['test'], 'outputs': d.get('outputs', {}), 'by_hand': d.get('by_hand', {}),
-        'design': design, 'sessions': d['sessions'], 'tracks': tracks,
+        'kit': KIT_VERSION, 'test': d['test'], 'settings': d.get('settings', {}), 'design': design,
+        'automation': automation, 'automated': automated, 'sessions': d['sessions'], 'tracks': tracks,
         'listener_questions': [dict(id=q, **Q.LISTENER[q]) for q in d.get('listener_questions', [])],
         'closing_questions': [dict(id=q, key=q, **Q.CLOSING[q]) for q in d.get('closing_questions', [])],
         'questions': {}, 'parts': [],
@@ -289,7 +315,7 @@ def build(d):
     for p in d['parts']:
         out = {k: p[k] for k in ('id', 'kind', 'title', 'intro') if k in p}
         out.update(enabled=p.get('enabled', True), optional=bool(p.get('optional', False)),
-                   solo=p.get('solo', True if p['kind'] == 'blind' else 'optional'), questions=list(p.get('questions', [])))
+                   solo=p.get('solo', 'optional' if p['kind'] == 'rate' else None), questions=list(p.get('questions', [])))
         for q in out['questions']:
             plan['questions'][q] = rating[q]
         pid, keys = p['id'], []
@@ -301,14 +327,17 @@ def build(d):
         else:
             conds = {}
             for cn, cd in p['conditions'].items():
-                gains = {**design['gains'], **cd.get('gains', {})}
-                bh = {**design['by_hand'], **cd.get('by_hand', {})}
-                hist = [dict(until=h['until'], gains={**gains, **h.get('gains', {})}) for h in cd.get('history', [])]
-                conds[cn] = dict(label=cd.get('label', cn), gains=gains, by_hand=bh, usb=not cd.get('by_hand'),
-                                 design=gains == design['gains'] and bh == design['by_hand'], history=hist)
+                changes = dict(cd.get('set', {}))
+                full = {**design, **changes}
+                hist = [dict(until=h['until'], settings={**full, **h.get('set', {})}) for h in cd.get('history', [])]
+                conds[cn] = dict(label=cd.get('label', cn), settings=full, changes=changes,
+                                 by_hand=sorted(k for k in changes if k not in automated),
+                                 automatic=all(k in automated for k in changes), design=full == design, history=hist)
             samples = list(p['samples'])
             rows = [_split(r, p['conditions']) for r in p['orders']] if 'orders' in p else _orders.balanced(samples)
             sids = list(p.get('sample_ids') or [f'sample{k}' for k in range(1, len(samples) + 1)])
+            if out['solo'] is None:                    # default: solo when nothing needs a hand outside
+                out['solo'] = all(c['automatic'] for c in conds.values())
             out.update(play=[tix[t] for t in p['play']], conditions=conds, samples=samples, orders=rows,
                        orders_generated='orders' not in p, sample_ids=sids, final=p.get('final', 'none'),
                        comment=bool(p.get('comment', False)))
@@ -349,10 +378,10 @@ def condition_for(plan, pid, session, sample):
     return order_for(plan, pid, session)[k]
 
 
-def gains_on(plan, pid, condition, date):
-    """The gains a condition had on a given day ("YYYY-MM-DD"), taking its history into account."""
+def settings_on(plan, pid, condition, date):
+    """The settings a condition had on a given day ("YYYY-MM-DD"), taking its history into account."""
     c = part(plan, pid)['conditions'][condition]
     for h in sorted(c['history'], key=lambda h: h['until']):
         if date <= h['until']:
-            return h['gains']
-    return c['gains']
+            return h['settings']
+    return c['settings']

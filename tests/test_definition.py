@@ -37,17 +37,40 @@ class TestCheck(unittest.TestCase):
     def test_unknown_track(self):
         self.assertProblem(lambda d: P(d, 'B')['play'].append('track9'), 'part B', 'track9', 'not in "tracks"')
 
-    def test_gain_out_of_range(self):
-        self.assertProblem(lambda d: P(d, 'B')['conditions']['H'].update(gains={'woofer': 3}), 'outside its range')
+    def test_value_out_of_range(self):
+        self.assertProblem(lambda d: P(d, 'B')['conditions']['H'].update(set={'woofer': 3}), 'outside its range')
 
-    def test_gain_above_zero_range(self):
-        self.assertProblem(lambda d: d['outputs']['woofer'].update(range=[-18, 6]), 'above 0 dB')
+    def test_number_setting_needs_a_number(self):
+        self.assertProblem(lambda d: P(d, 'B')['conditions']['H'].update(set={'woofer': 'loud'}), 'woofer must be a number in dB')
 
-    def test_gain_too_fine(self):
-        self.assertProblem(lambda d: P(d, 'B')['conditions']['H'].update(gains={'woofer': -1.25}), 'one decimal')
+    def test_text_setting_needs_text(self):
+        self.assertProblem(lambda d: P(d, 'C')['conditions']['R3'].update(set={'Rp': 3.3}), 'Rp must be a text')
 
-    def test_unknown_output(self):
-        self.assertProblem(lambda d: P(d, 'B')['conditions']['H'].update(gains={'tweeter': -1}), '"tweeter" is not one of the outputs')
+    def test_unknown_setting(self):
+        self.assertProblem(lambda d: P(d, 'B')['conditions']['H'].update(set={'tweeter': -1}), '"tweeter" is not one of the settings')
+
+    def test_automation_never_above_zero(self):
+        self.assertProblem(lambda d: d['settings']['woofer'].update(range=[-18, 6]), 'above 0 dB')
+
+    def test_automation_takes_tenths(self):
+        self.assertProblem(lambda d: P(d, 'B')['conditions']['H'].update(set={'woofer': -1.25}), 'one decimal')
+
+    def test_automation_only_for_gains(self):
+        self.assertProblem(lambda d: d['automation']['minidsp_2x4hd'].update(Rp=2), '"Rp" must be a gain setting')
+
+    def test_automation_unknown_device(self):
+        self.assertProblem(lambda d: d['automation'].update(dsp_xyz={}), '"dsp_xyz" is not supported', 'by hand')
+
+    def test_automation_output_used_twice(self):
+        self.assertProblem(lambda d: d['automation']['minidsp_2x4hd'].update(midtw=0), 'two settings use MiniDSP output 0')
+
+    def test_by_hand_tenths_are_fine(self):
+        # without automation a gain is just a number the operator types in: no 0.1 dB rule, no 0 dB rule
+        def ch(d):
+            del d['automation']
+            P(d, 'B')['conditions']['H']['set'] = {'woofer': -1.25}
+            P(d, 'B')['solo'] = False
+        self.assertEqual(problems(ch), [])
 
     def test_order_row_not_a_reordering(self):
         def ch(d):
@@ -58,13 +81,10 @@ class TestCheck(unittest.TestCase):
         self.assertProblem(lambda d: P(d, 'B')['samples'].append('X'), 'sample "X" is not one of its conditions')
 
     def test_solo_needs_usb(self):
-        self.assertProblem(lambda d: P(d, 'C').update(solo=True), 'part C', 'by-hand change needs someone outside')
+        self.assertProblem(lambda d: P(d, 'C').update(solo=True), 'part C', 'change by hand needs someone outside')
 
-    def test_by_hand_unknown(self):
-        self.assertProblem(lambda d: P(d, 'C')['conditions']['R3'].update(by_hand={'Rq': '1 Ω'}), '"Rq" is not one of the by-hand')
-
-    def test_design_must_cover_every_output(self):
-        self.assertProblem(lambda d: d['design']['gains'].pop('midtw'), 'no value for output "midtw"')
+    def test_design_must_cover_every_setting(self):
+        self.assertProblem(lambda d: d['design'].pop('vent'), '"design" has no value for "vent"')
 
     def test_seat_s_is_reserved(self):
         self.assertProblem(lambda d: d['sessions']['seats'].append({'id': 'S', 'label': 'x'}), 'not "S"')
@@ -83,7 +103,7 @@ class TestCheck(unittest.TestCase):
     def test_all_problems_at_once(self):
         def ch(d):
             P(d, 'B')['play'].append('nope')
-            d['design']['gains']['woofer'] = 5
+            d['design']['woofer'] = 5
             d['kit'] = 2
         self.assertGreaterEqual(len(problems(ch)), 3)
 
@@ -107,6 +127,31 @@ class TestCheck(unittest.TestCase):
             f = Path(t) / 'x.json'
             f.write_text('// top\n{"a": "https://example.org/x"}\n')
             self.assertEqual(kit.load(f), {'a': 'https://example.org/x'})
+
+
+class TestWithoutAutomation(unittest.TestCase):
+    """The kit is a listening-test kit first: a test with no device at all must work completely by hand."""
+
+    def setUp(self):
+        d = copy.deepcopy(GOOD)
+        del d['automation']
+        P(d, 'B').pop('solo', None)
+        self.plan = kit.build(d)
+
+    def test_everything_is_by_hand(self):
+        b = part(self.plan, 'B')
+        self.assertEqual(self.plan['automation'], {})
+        self.assertEqual(b['conditions']['L']['by_hand'], ['woofer'])
+        self.assertFalse(b['conditions']['L']['automatic'])
+        self.assertTrue(b['conditions']['D']['automatic'])           # the design itself needs no change
+        self.assertFalse(b['solo'])                                   # solo needs a device: off by default
+        self.assertEqual(kit.order_for(self.plan, 'B', 1), ['D', 'L', 'D', 'H'])
+
+    def test_solo_cannot_be_forced(self):
+        d = copy.deepcopy(GOOD)
+        del d['automation']
+        self.assertTrue(any('change by hand needs someone outside' in p for p in kit.check({**d, 'parts': [
+            {**P(d, 'B'), 'solo': True}]})))
 
 
 class TestOrders(unittest.TestCase):

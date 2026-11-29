@@ -68,36 +68,44 @@ class TestOrders(unittest.TestCase):
         self.assertEqual(sorted(kit.definition.part(PLAN, 'B')['samples']), sorted(['D', 'D', 'L', 'H']))
 
 
-class TestGains(unittest.TestCase):
+class TestSettings(unittest.TestCase):
     def test_design(self):
         self.assertEqual(js_object(PANEL_HTML, 'DESIGN_GAINS'), {'output1': -5.8, 'output2': 0})
-        self.assertEqual(PLAN['design']['gains'], {'woofer': -5.8, 'midtw': 0})
-        self.assertEqual({o['minidsp_output'] for o in PLAN['outputs'].values()}, {0, 1})
+        self.assertEqual({k: PLAN['design'][k] for k in ('woofer', 'midtw')}, {'woofer': -5.8, 'midtw': 0})
+        self.assertIn("const DESIGN = [['Out 1', '−5.8 dB'], ['Rp', '8.2 Ω'], ['Vent', '160 mm']];", PANEL_HTML)
+        self.assertEqual(PLAN['design']['Rp'], '8.2 Ω')
+
+    def test_minidsp_outputs(self):
+        # the panel sends the woofer to output index 0 and mid/tweeter to 1 (gain_command(exe, index, gain))
+        self.assertIn('for index, gain in ((0, g1), (1, g2))', PANEL_PY)
+        self.assertEqual(PLAN['automation'], {'minidsp_2x4hd': {'woofer': 0, 'midtw': 1}})
 
     def test_part_b_levels(self):
         conds = kit.definition.part(PLAN, 'B')['conditions']
-        self.assertEqual({k: v['gains']['woofer'] for k, v in conds.items()}, js_object(PANEL_HTML, 'GAIN_DB'))
+        self.assertEqual({k: v['settings']['woofer'] for k, v in conds.items()}, js_object(PANEL_HTML, 'GAIN_DB'))
         m = re.search(r'OUTPUT1_GAINS = \(([^)]*)\)', PANEL_PY)
         self.assertEqual(sorted(float(x) for x in m.group(1).split(',') if x.strip()),
-                         sorted(v['gains']['woofer'] for v in conds.values()))
-        self.assertTrue(all(v['gains']['midtw'] == 0 and v['usb'] for v in conds.values()))
+                         sorted(v['settings']['woofer'] for v in conds.values()))
+        self.assertTrue(all(v['settings']['midtw'] == 0 and v['automatic'] for v in conds.values()))
         self.assertTrue(conds['D']['design'])
+        self.assertTrue(kit.definition.part(PLAN, 'B')['solo'])
 
     def test_levels_before_27_nov(self):
         # tests 1 and 2 (18 and 26 Nov 2026) used L -7.8 and H -3.8 dB (comment in worker.js)
         self.assertIn('tests 1 and 2, 18 and 26 Nov 2026: L -7.8, D -5.8, H -3.8 dB', WORKER)
         for day, want in (('2026-11-18', {'L': -7.8, 'D': -5.8, 'H': -3.8}), ('2026-11-26', {'L': -7.8, 'D': -5.8, 'H': -3.8}),
                           ('2026-11-27', {'L': -11.6, 'D': -5.8, 'H': 0})):
-            self.assertEqual({c: kit.gains_on(PLAN, 'B', c, day)['woofer'] for c in 'LDH'}, want, day)
+            self.assertEqual({c: kit.settings_on(PLAN, 'B', c, day)['woofer'] for c in 'LDH'}, want, day)
 
     def test_tune_page_ranges_match_the_server(self):
         m = re.search(r"GAIN_RANGE = \{ out1: \[(-?\d+), (-?\d+)\], out2: \[(-?\d+), (-?\d+)\] \}", WORKER)
-        self.assertEqual([PLAN['outputs']['woofer']['range'], PLAN['outputs']['midtw']['range']],
+        self.assertEqual([PLAN['settings']['woofer']['range'], PLAN['settings']['midtw']['range']],
                          [[int(m.group(1)), int(m.group(2))], [int(m.group(3)), int(m.group(4))]])
 
     def test_part_c_is_by_hand(self):
         c = kit.definition.part(PLAN, 'C')
-        self.assertEqual(c['conditions']['R3']['by_hand']['Rp'], '3.3 Ω')
+        self.assertEqual(c['conditions']['R3']['changes'], {'Rp': '3.3 Ω'})
+        self.assertEqual(c['conditions']['R3']['by_hand'], ['Rp'])
         self.assertTrue(c['conditions']['R8']['design'])
         self.assertFalse(c['solo'])
         self.assertEqual(js_object(PANEL_HTML, 'RP'), {'R8': '8.2 Ω', 'R3': '3.3 Ω'})
