@@ -138,11 +138,17 @@ real setting value, and the mean.*
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/MadsRudolph/listening-test-kit)
 
-1. Click the button. Sign in to Cloudflare (a free account is enough) and to GitHub.
+1. Click the button. Sign in to Cloudflare (a free account is enough) and connect GitHub. Give the project a name of
+   its own (an existing Worker with the same name would be replaced) and leave the build command empty.
 2. Cloudflare copies the kit into your GitHub, creates the answers store and asks for an **admin key**: type a long
    random text and keep it (it opens your results page). Then it deploys and shows your address.
 3. Describe your test: edit **`test.json`** in your copy on GitHub (it starts as the System D example). Every saved
    change rebuilds and redeploys by itself; a mistake in the file stops the build and the build log says what is wrong.
+Tried for real on 29 Nov 2026: the button deployed the kit into a new private repository in under a minute (Cloudflare's
+build machine ran the kit's build step, created the answers store and the solo room); the admin key, the results, a solo
+round and a decoded made-up answer all worked; an edit of `test.json` pushed to that repository was live 44 s later.
+The trial was removed afterwards.
+
 4. On the lab PC: `git clone` your copy, `python3 -m kit setup-pc`, put the admin key in `web/.admin-key`, set
    `"server"` in `test.json` to your address, and start the panel: `python3 control-panel/control_panel.py`.
 
