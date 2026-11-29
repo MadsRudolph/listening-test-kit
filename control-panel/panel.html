@@ -1,0 +1,1205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Listening Test Panel</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  --bg: #0e0f11; --surface: #16181b; --raised: #1d2024; --hover: #23272c; --border: #26292e; --border2: #31353b;
+  --text: #e8e9eb; --muted: #8b9099; --faint: #5d626a;
+  --accent: #2dd4bf; --accent-ink: #062b27; --accent-soft: rgba(45, 212, 191, .12);
+  --ok: #3ecf8e; --warn: #f5a524; --err: #f2555a;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+  --r: 10px; --r2: 12px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+       font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; overflow: hidden; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; padding: 0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+svg { display: block; }
+kbd { font: 500 10.5px var(--mono); color: var(--muted); border: 1px solid var(--border2); border-radius: 4px; padding: 1px 5px; background: var(--surface); }
+.mono { font-family: var(--mono); }
+.muted { color: var(--muted); }
+.faint { color: var(--faint); }
+
+/* ---------- shell ---------- */
+.app { display: grid; grid-template-columns: 208px 1fr; height: calc(100vh - 72px); }
+aside { background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 16px 12px; min-height: 0; }
+.brand { display: flex; gap: 10px; align-items: center; padding: 0 8px 20px; }
+.brand .logo { width: 30px; height: 30px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; }
+.brand b { display: block; font-size: 14px; letter-spacing: -.01em; }
+.brand small { color: var(--muted); font-size: 11.5px; }
+nav { display: flex; flex-direction: column; gap: 2px; }
+nav button { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 8px; color: var(--muted); font-weight: 500; text-align: left; }
+nav button:hover { background: var(--hover); color: var(--text); }
+nav button.on { background: var(--raised); color: var(--text); }
+nav button.on svg { color: var(--accent); }
+.side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding: 12px 8px 0; border-top: 1px solid var(--border); }
+.stat { display: flex; gap: 9px; align-items: flex-start; font-size: 12.5px; line-height: 1.35; }
+.stat small { display: block; color: var(--muted); font-size: 11.5px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; margin-top: 5px; }
+.dot.ok { background: var(--ok); box-shadow: 0 0 0 3px rgba(62, 207, 142, .15); }
+.dot.warn { background: var(--warn); box-shadow: 0 0 0 3px rgba(245, 165, 36, .15); }
+.dot.err { background: var(--err); box-shadow: 0 0 0 3px rgba(242, 85, 90, .15); }
+.pill { display: inline-flex; align-items: center; gap: 6px; font: 600 10.5px/1 Inter, system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase;
+        padding: 5px 8px; border-radius: 999px; border: 1px solid var(--border2); color: var(--muted); align-self: flex-start; }
+.pill.warn { color: var(--warn); border-color: rgba(245, 165, 36, .35); }
+.linkbtn { color: var(--muted); font-size: 12.5px; text-align: left; display: flex; gap: 8px; align-items: center; }
+.linkbtn:hover { color: var(--text); }
+.pop { position: fixed; left: 220px; bottom: 96px; width: 330px; background: var(--raised); border: 1px solid var(--border2); border-radius: var(--r2);
+       padding: 14px 16px; z-index: 30; box-shadow: 0 12px 40px rgba(0, 0, 0, .5); display: none; }
+.pop.on { display: block; }
+.pop h4 { margin: 0 0 8px; font-size: 13px; }
+.pop ul { margin: 0; padding: 0; list-style: none; }
+.pop li { padding: 7px 0; border-top: 1px solid var(--border); font-size: 13px; display: flex; gap: 10px; }
+.pop li::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--err); margin-top: 7px; flex: none; }
+
+main { overflow: auto; min-width: 0; }
+.view { display: none; padding: 24px 32px 32px; max-width: 1240px; margin: 0 auto; }
+.view.on { display: block; }
+.vhead { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+.vhead h1 { font-size: 20px; margin: 0; letter-spacing: -.02em; font-weight: 650; }
+.vhead .sp { flex: 1; }
+.sub { color: var(--muted); font-size: 13px; }
+
+/* ---------- controls ---------- */
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border2); background: var(--raised);
+       font-weight: 500; font-size: 13px; color: var(--text); white-space: nowrap; }
+.btn:hover { background: var(--hover); border-color: #3a3f46; }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+.btn.ghost:hover { background: var(--hover); color: var(--text); }
+.btn.ghost:disabled:hover { background: transparent; }
+.btn.pillb { border-radius: 999px; padding: 6px 14px 6px 10px; }
+.ibtn { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
+.ibtn:hover { background: var(--hover); color: var(--text); }
+.play { border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; flex: none; transition: transform .08s; }
+.play:hover { filter: brightness(1.08); transform: scale(1.04); }
+.play:active { transform: scale(.97); }
+.play:disabled { background: var(--raised); color: var(--faint); transform: none; cursor: default; filter: none; }
+.field { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; min-width: 0; color: var(--text); }
+.field:hover { border-color: var(--border2); }
+.field:focus { border-color: var(--accent); outline: none; }
+select.field { appearance: none; padding-right: 26px; text-overflow: ellipsis; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%238b9099' fill='none' stroke-width='1.5'/%3E%3C/svg%3E");
+               background-repeat: no-repeat; background-position: right 9px center; }
+select.field option, select.field optgroup { background: var(--raised); color: var(--text); }
+.field.num { font-family: var(--mono); width: 64px; text-align: center; padding: 6px 4px; }
+.seg { display: inline-flex; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 2px; }
+.seg button { padding: 4px 10px; border-radius: 6px; color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.seg button:hover { color: var(--text); }
+.seg button.on { background: var(--raised); color: var(--text); box-shadow: 0 0 0 1px var(--border2); }
+.switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; color: var(--muted); font-size: 13px; user-select: none; }
+.switch input { appearance: none; width: 30px; height: 18px; border-radius: 999px; background: var(--border2); position: relative; cursor: pointer; margin: 0; transition: background .15s; }
+.switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--text); transition: transform .15s; }
+.switch input:checked { background: var(--accent); }
+.switch input:checked::after { transform: translateX(12px); background: var(--accent-ink); }
+.switch:hover { color: var(--text); }
+details.disc { border-top: 1px solid var(--border); margin-top: 16px; }
+details.disc > summary { list-style: none; cursor: pointer; padding: 14px 0; color: var(--muted); font-weight: 500; display: flex; align-items: center; gap: 8px; }
+details.disc > summary::-webkit-details-marker { display: none; }
+details.disc > summary::before { content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .15s; margin-right: 4px; }
+details.disc[open] > summary::before { transform: rotate(45deg); }
+details.disc > summary:hover { color: var(--text); }
+.prose { color: var(--muted); font-size: 13.5px; max-width: 760px; padding-bottom: 8px; }
+.prose p { margin: 0 0 10px; }
+.prose b { color: var(--text); font-weight: 600; }
+.prose ul { margin: 6px 0 0; padding-left: 18px; }
+.prose li { margin: 4px 0; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r2); }
+
+/* ---------- steps (hero) ---------- */
+.lstep { display: flex; align-items: center; gap: 10px; }
+.stepper { display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.stepper button { width: 30px; height: 32px; color: var(--muted); font-size: 16px; border-radius: 7px; }
+.stepper button:hover { color: var(--text); background: var(--hover); }
+.stepper input { width: 40px; background: none; border: 0; text-align: center; font: 600 16px var(--mono); color: var(--text); padding: 0; appearance: textfield; }
+.stepper input::-webkit-inner-spin-button { display: none; }
+.hero { padding: 22px 32px 16px; }
+.hero .grp { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.hero h2 { font-size: 30px; margin: 2px 0 14px; letter-spacing: -.02em; font-weight: 650; }
+.hrow { display: grid; grid-template-columns: 76px 1fr auto; gap: 20px; align-items: center; padding: 14px 0; border-top: 1px solid var(--border); min-height: 68px; }
+.hrow .lbl { font: 600 11px var(--mono); letter-spacing: .12em; color: var(--faint); }
+.setval { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.setval .k { color: var(--muted); font-size: 17px; }
+.setval .v { font: 600 40px/1.05 var(--mono); letter-spacing: -.03em; }
+.setval .v.sm { font-size: 24px; letter-spacing: -.01em; }
+.setval .v.none { color: var(--muted); font: 500 22px Inter, system-ui, sans-serif; letter-spacing: -.01em; }
+.setval .sep { color: var(--faint); margin: 0 4px; }
+.badge { font: 600 12px var(--mono); padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border2); color: var(--text); align-self: center; }
+.soloreq { margin: 6px 0 16px; padding-left: 20px; line-height: 1.5; } .soloreq li { margin: 6px 0; }
+#soloStart { background: var(--accent); color: #062a26; border-color: var(--accent); font-weight: 650; padding: 10px 18px; }
+#soloLink, #soloNow { align-items: center; }
+.setnote { color: var(--muted); font-size: 13.5px; margin-top: 8px; display: flex; gap: 10px; align-items: flex-start; max-width: 720px; }
+.setnote .dot { margin-top: 6px; }
+.playval .v { font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
+.playval .t { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.after { color: var(--muted); font-size: 14px; max-width: 760px; }
+.autobox { margin: 4px 0 0; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 12px; background: var(--accent-soft); display: none; gap: 14px; align-items: center; flex-wrap: wrap; }
+.autobox.on { display: flex; }
+.autobox .cd { font: 700 26px var(--mono); color: var(--accent); min-width: 64px; }
+.autobox .txt { flex: 1; min-width: 260px; font-size: 13.5px; line-height: 1.4; }
+.autobox .txt b { color: var(--text); }
+.autobox .bar { flex-basis: 100%; height: 3px; background: var(--border2); border-radius: 2px; overflow: hidden; }
+.autobox .bar > div { height: 100%; background: var(--accent); width: 0; }
+.autobox .btn.ok { background: var(--accent); color: #062a26; border-color: var(--accent); font-weight: 650; }
+.hnav { display: flex; gap: 8px; justify-content: flex-end; align-items: center; padding-top: 14px; border-top: 1px solid var(--border); }
+.timeline { display: flex; gap: 24px; margin-top: 16px; flex-wrap: wrap; }
+.tgroup .tl { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); font-weight: 600; margin-bottom: 7px; }
+.tgroup .tc { display: flex; gap: 6px; }
+.chip { min-width: 30px; height: 30px; padding: 0 8px; border-radius: 15px; border: 1px solid var(--border2); color: var(--muted); font: 600 11.5px var(--mono);
+        display: grid; place-items: center; background: var(--surface); }
+.chip:hover { border-color: var(--muted); color: var(--text); }
+.chip.done { color: var(--faint); border-color: var(--border); }
+.chip.cur { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+table.ord { border-collapse: collapse; font: 13px var(--mono); margin-top: 4px; }
+table.ord th, table.ord td { padding: 7px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+table.ord th { color: var(--faint); font-weight: 600; font-size: 11px; letter-spacing: .08em; font-family: Inter, system-ui, sans-serif; text-transform: uppercase; }
+table.ord tr.me td { color: var(--accent); }
+table.ord td:first-child { color: var(--muted); }
+#ordTable { overflow-x: auto; }
+
+/* ---------- tracks ---------- */
+.toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+.toolbar .spc { flex: 1; }
+.tbtn { display: inline-flex; align-items: center; gap: 10px; padding: 5px 14px 5px 5px; border-radius: 999px; background: var(--raised); border: 1px solid var(--border2); font-weight: 500; }
+.tbtn:hover { background: var(--hover); }
+.tbtn .play { width: 26px; height: 26px; }
+.trows { border-top: 1px solid var(--border); }
+.trow, .colh { display: grid; grid-template-columns: 40px 150px 128px minmax(0, 1fr) 68px 68px 52px; gap: 8px 14px; align-items: center; }
+.trow .len { font: 13px var(--mono); color: var(--muted); text-align: center; }
+.trow .field.bad { border-color: var(--err, #e5484d); }
+.trow { padding: 12px 8px 10px; border-bottom: 1px solid var(--border); }
+.trow:hover { background: rgba(255, 255, 255, .015); }
+.trow.playing { background: var(--accent-soft); }
+.trow .play { width: 36px; height: 36px; font: 700 14px var(--mono); }
+.trow .nm { background: transparent; border-color: transparent; font-weight: 600; font-size: 14px; padding-left: 6px; }
+.trow .nm:hover { border-color: var(--border); }
+.trow .meta { grid-column: 2 / -1; font-size: 12px; color: var(--muted); display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: center; padding-left: 6px; }
+.trow .meta .mono { color: var(--text); }
+.trow .alts { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding-left: 6px; font-size: 12px; color: var(--muted); }
+.alt { display: inline-flex; align-items: center; border: 1px solid var(--border2); border-radius: 999px; overflow: hidden; background: var(--raised); }
+.alt button { background: none; border: 0; color: var(--text); font: inherit; padding: 4px 10px; cursor: pointer; }
+.alt button:hover { background: var(--accent-soft); }
+.alt button.x { color: var(--muted); padding: 4px 8px; border-left: 1px solid var(--border2); }
+.alt button.x:hover { color: var(--err, #e5484d); background: none; }
+.alt .t { font-family: var(--mono); color: var(--muted); margin-left: 6px; }
+.linkb.addalt { font-size: 12px; }
+.trow .meta .w { color: var(--warn); }
+.trow .meta .e { color: var(--err); }
+.trow .src { display: flex; gap: 8px; min-width: 0; }
+.trow .src > * { flex: 1 1 0; min-width: 0; }
+.trow .src > select.plsel { flex: 0 0 150px; }
+.colh { padding: 0 8px 8px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); font-weight: 600; }
+.colh span:nth-child(2) { padding-left: 6px; }
+.mini { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.linkb { color: var(--muted); text-decoration: underline; text-decoration-color: var(--border2); text-underline-offset: 3px; font-size: 12px; }
+.linkb:hover { color: var(--text); }
+
+/* ---------- setup ---------- */
+.checks { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); max-width: 900px; }
+.checks li { display: grid; grid-template-columns: 36px 1fr; gap: 12px; padding: 15px 4px; border-bottom: 1px solid var(--border); }
+.ck { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--border2); display: grid; place-items: center; color: transparent; margin-top: 1px; }
+.ck:hover { border-color: var(--muted); }
+li.ok .ck { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.checks .what { font-weight: 600; font-size: 14.5px; }
+li.ok .what { color: var(--muted); }
+.checks .how { color: var(--muted); font-size: 13px; margin-top: 3px; max-width: 760px; }
+.checks .how b { color: var(--text); font-weight: 600; }
+.checks code { font: 12px var(--mono); color: var(--text); }
+.checks .btns { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.prog { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
+.prog .bar { width: 120px; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.prog .bar div { height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+.valid { color: var(--muted); font-size: 13px; margin: -8px 0 20px; max-width: 760px; }
+
+/* ---------- library ---------- */
+.lib { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 28px; align-items: start; }
+.albums { display: flex; flex-direction: column; gap: 2px; }
+.alb { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: center; padding: 7px 8px; border-radius: 8px; text-align: left; }
+.alb:hover { background: var(--hover); }
+.alb.on { background: var(--raised); }
+.cover { width: 40px; height: 40px; border-radius: 6px; background: var(--raised); display: grid; place-items: center; color: var(--faint); border: 1px solid var(--border); overflow: hidden; }
+.alb .t { font-weight: 600; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.alb .s { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.alb.on .t { color: var(--accent); }
+.ahead { display: flex; gap: 18px; align-items: center; margin-bottom: 18px; }
+.ahead .cover { width: 88px; height: 88px; border-radius: 10px; flex: none; }
+.ahead h2 { margin: 2px 0; font-size: 22px; letter-spacing: -.02em; }
+.ahead .play { width: 48px; height: 48px; margin-left: auto; }
+.tl2 { border-top: 1px solid var(--border); }
+.tr2 { display: grid; grid-template-columns: 36px 1fr 64px; gap: 12px; align-items: center; padding: 9px 8px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.tr2:hover { background: var(--hover); }
+.tr2 .n { color: var(--faint); font: 12px var(--mono); text-align: center; }
+.tr2 .pi { display: none; color: var(--accent); justify-self: center; }
+.tr2:hover .n { display: none; }
+.tr2:hover .pi { display: block; }
+.tr2.on .nm { color: var(--accent); }
+.tr2 .d { color: var(--muted); font: 12px var(--mono); text-align: right; }
+.libopts { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; margin-top: 18px; color: var(--muted); font-size: 13px; }
+.empty { color: var(--muted); padding: 40px 0; text-align: center; border-top: 1px solid var(--border); }
+
+/* ---------- players ---------- */
+.pls { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.pl { padding: 14px; display: grid; grid-template-columns: 64px 1fr; gap: 14px; align-items: center; }
+.pl .art { width: 64px; height: 64px; border-radius: 8px; background: var(--raised); display: grid; place-items: center; color: var(--faint); overflow: hidden; }
+.pl .art img { width: 100%; height: 100%; object-fit: cover; }
+.pl .id { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.pl .ti { font-weight: 600; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl .ar { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl .ctl { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--border); padding-top: 10px; }
+.pl .ctl .play { width: 36px; height: 36px; }
+.pl .ctl .st { margin-left: auto; font-size: 12px; color: var(--muted); text-align: right; }
+
+/* ---------- output ---------- */
+.rows { border-top: 1px solid var(--border); max-width: 900px; }
+.orow { display: grid; grid-template-columns: 220px 1fr; gap: 24px; padding: 18px 4px; border-bottom: 1px solid var(--border); align-items: start; }
+.orow .l { font-weight: 600; }
+.orow .l small { display: block; color: var(--muted); font-weight: 400; font-size: 12.5px; margin-top: 2px; }
+.big { font-size: 16px; font-weight: 600; display: flex; gap: 10px; align-items: center; }
+.big .dot { margin-top: 0; }
+
+/* ---------- transport ---------- */
+.transport { position: fixed; left: 0; right: 0; bottom: 0; height: 72px; background: var(--surface); border-top: 1px solid var(--border);
+             display: grid; grid-template-columns: minmax(220px, 30%) 1fr minmax(160px, 24%); align-items: center; gap: 24px; padding: 0 20px; z-index: 20; }
+.np { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.np .cover { width: 44px; height: 44px; flex: none; }
+.np .cover.live { color: var(--accent); }
+.np .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np .s { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np.idle .t { color: var(--muted); font-weight: 500; }
+.center { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.ctls { display: flex; align-items: center; gap: 6px; }
+.ctls .txt { font: 600 12px var(--mono); color: var(--muted); padding: 6px 8px; border-radius: 6px; }
+.ctls .txt:hover:not(:disabled) { color: var(--text); background: var(--hover); }
+.ctls .txt:disabled { opacity: .3; cursor: default; }
+#tPause { width: 36px; height: 36px; border-radius: 50%; background: var(--text); color: var(--bg); display: grid; place-items: center; }
+#tPause:hover:not(:disabled) { transform: scale(1.05); }
+#tPause:disabled { background: var(--raised); color: var(--faint); cursor: default; }
+#tStop { width: 34px; height: 34px; border-radius: 8px; color: var(--text); display: grid; place-items: center; border: 1px solid var(--border2); }
+#tStop:hover { background: var(--err); border-color: var(--err); color: #fff; }
+#tStop:active { background: #c73a3f; }
+.pbar { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 620px; font: 11.5px var(--mono); color: var(--muted); }
+.ptrack { flex: 1; height: 4px; border-radius: 2px; background: var(--border2); position: relative; }
+.ptrack.seekable { cursor: pointer; }
+.ptrack.seekable:hover { height: 6px; }
+.fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: var(--accent); width: 0; }
+.right { display: flex; justify-content: flex-end; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+.cchip { font: 600 11px var(--mono); padding: 3px 7px; border-radius: 5px; color: var(--faint); border: 1px solid var(--border); }
+.cchip.on { color: var(--accent); border-color: var(--accent); }
+.cchip.done { color: var(--muted); text-decoration: line-through; }
+.toast { position: fixed; right: 20px; bottom: 88px; max-width: 420px; background: var(--raised); border: 1px solid var(--border2); border-left: 3px solid var(--err);
+         padding: 10px 14px; border-radius: 10px; font-size: 13px; z-index: 40; display: none; }
+.toast.info { border-left-color: var(--accent); }
+.toast.on { display: block; }
+
+@media (max-width: 1150px) {
+  .trow, .colh { grid-template-columns: 40px minmax(0, 1fr) 128px 68px 68px; }
+  .trow .src { grid-column: 2 / -1; grid-row: 2; }
+  .colh .c4 { display: none; }
+  .lib { grid-template-columns: 240px minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  body { overflow: auto; }
+  .app { grid-template-columns: 1fr; height: auto; padding-bottom: 150px; }
+  aside { flex-direction: row; flex-wrap: wrap; align-items: center; padding: 8px; gap: 8px; }
+  .brand { padding: 0 8px; }
+  nav { flex-direction: row; flex-wrap: wrap; }
+  nav button span.lab { display: none; }
+  .side-foot { margin: 0; border: 0; padding: 0; flex-direction: row; flex-wrap: wrap; }
+  .view { padding: 16px; }
+  .hero { padding: 18px 16px; }
+  .hrow { grid-template-columns: 1fr; gap: 8px; }
+  .setval .v { font-size: 30px; }
+  .trow { grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1fr); }
+  .trow .nm { grid-column: 2 / -1; }
+  .trow .seg { grid-column: 1 / -1; }
+  .trow .src { grid-column: 1 / -1; grid-row: auto; }
+  .trow .tin { grid-column: auto; width: 100%; }
+  .trow .meta { grid-column: 1 / -1; }
+  .colh { display: none; }
+  .lib, .orow { grid-template-columns: 1fr; }
+  .transport { position: fixed; grid-template-columns: 1fr; height: auto; padding: 10px 16px; gap: 8px; }
+  .right { justify-content: flex-start; }
+  .pop { left: 16px; right: 16px; width: auto; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="7" y="5" width="3.5" height="14" rx="1" fill="currentColor"/><rect x="13.5" y="5" width="3.5" height="14" rx="1" fill="currentColor"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M18 6.5v11l-8-5.5z" fill="currentColor"/><rect x="6" y="6.5" width="2" height="11" rx="1" fill="currentColor"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 6.5v11l8-5.5z" fill="currentColor"/><rect x="16" y="6.5" width="2" height="11" rx="1" fill="currentColor"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4.5 9.5 9 5M5 9.5h9.5a5 5 0 0 1 0 10H12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-disc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6" fill="none"/><circle cx="12" cy="12" r="2.5" stroke="currentColor" stroke-width="1.6" fill="none"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></symbol>
+    <symbol id="i-spk" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2.5" stroke="currentColor" stroke-width="1.6" fill="none"/><circle cx="12" cy="14.5" r="3" stroke="currentColor" stroke-width="1.6" fill="none"/><circle cx="12" cy="7.5" r="1.2" fill="currentColor"/></symbol>
+  </defs>
+</svg>
+
+<div class="app">
+  <aside>
+    <div class="brand">
+      <div class="logo"><svg width="18" height="18"><use href="#i-spk"/></svg></div>
+      <div><b>Listening Test</b><small>System D · Group 10</small></div>
+    </div>
+    <nav id="nav">
+      <button data-v="setup"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg><span class="lab">Setup</span></button>
+      <button data-v="steps"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.3" fill="currentColor"/><circle cx="4.5" cy="12" r="1.3" fill="currentColor"/><circle cx="4.5" cy="18" r="1.3" fill="currentColor"/></svg><span class="lab">Steps</span></button>
+      <button data-v="solo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/></svg><span class="lab">Solo</span></button>
+      <button data-v="tracks"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg><span class="lab">Tracks</span></button>
+      <button data-v="lib"><svg width="18" height="18"><use href="#i-disc"/></svg><span class="lab">Library</span></button>
+      <button data-v="players"><svg width="18" height="18"><use href="#i-wave"/></svg><span class="lab">Players</span></button>
+      <button data-v="out"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="lab">Output</span></button>
+    </nav>
+    <div class="side-foot">
+      <div class="stat"><span class="dot" id="outDot"></span><div><span id="outName">Output …</span><small id="outSub"></small></div></div>
+      <div class="stat"><span class="dot" id="mpvDot"></span><div id="mpvTxt">Player</div></div>
+      <span class="pill warn" id="testPill" hidden>Test mode · silent</span>
+      <button class="linkbtn" id="dontBtn"><span class="dot err" style="margin:0;box-shadow:none;width:6px;height:6px"></span>Do not change …</button>
+    </div>
+  </aside>
+
+  <main>
+    <!-- SETUP -->
+    <section class="view" id="v-setup">
+      <div class="vhead"><h1>Before the first session</h1><span class="sp"></span>
+        <div class="prog"><div class="bar"><div id="setupBar"></div></div><span id="setupCount"></span></div>
+        <button class="btn ghost" id="setupReset">Untick all</button></div>
+      <p class="valid">Listening test = validation of the design. Anything changed because of it must be measured afterwards in the anechoic chamber (one S run).</p>
+      <ul class="checks" id="checks"></ul>
+    </section>
+
+    <!-- STEPS -->
+    <section class="view" id="v-steps">
+      <div class="vhead">
+        <div class="lstep"><span class="muted">Session</span>
+          <div class="stepper"><button id="lMinus" aria-label="Previous session">−</button><input id="lNum" type="number" min="1" value="1" aria-label="Session number"><button id="lPlus" aria-label="Next session number">+</button></div>
+          <span class="faint">·</span><span id="stepCount" class="muted"></span><span class="faint" style="font-size:12.5px">· about 35 min for three listeners</span></div>
+        <span class="sp"></span>
+        <span id="rowInfo" class="sub mono"></span>
+        <label class="switch" title="A voice announces each step (&quot;Part B. Sample one.&quot;) before the music. It never says the setting."><input type="checkbox" id="cues">Voice</label>
+        <label class="switch" title="After each step: a voice asks for the rating, a countdown runs, then the next step plays by itself. Stops for any setting change until you click ✓ Set done."><input type="checkbox" id="autoRun">Auto</label>
+        <label class="switch" title="Vent open vs both plugged, with track 3. Not on the questionnaire yet."><input type="checkbox" id="partD">Part D</label>
+        <button class="btn" id="lNext">Next session</button>
+      </div>
+      <div class="card hero">
+        <div class="grp" id="hGroup"></div>
+        <h2 id="hName"></h2>
+        <div class="hrow"><div class="lbl">SET</div><div><div class="setval" id="hSet"></div><div class="setnote" id="hNote"></div><div class="setnote" id="hDsp"></div></div><div></div></div>
+        <div class="hrow"><div class="lbl">PLAY</div><div class="playval"><div class="v" id="hPlay"></div><div class="t" id="hPlayT"></div></div>
+          <div style="display:flex;align-items:center;gap:12px"><kbd>P</kbd><button class="play" id="sPlay" style="width:64px;height:64px" aria-label="Play this step"><svg width="28" height="28"><use href="#i-play"/></svg></button></div></div>
+        <div class="hrow"><div class="lbl">AFTER</div><div class="after" id="hAfter"></div><div></div></div>
+        <div class="autobox" id="autoBox"><div class="cd" id="autoCd"></div><div class="txt" id="autoTxt"></div>
+          <button class="btn ok" id="autoSet" style="display:none">✓ Set done</button><button class="btn" id="autoGo">Go now</button><button class="btn ghost" id="autoCancel">Cancel auto</button>
+          <div class="bar"><div id="autoBar"></div></div></div>
+        <div class="hnav"><button class="btn ghost" id="sPrev">← Back</button><button class="btn" id="sNext">Next step <kbd>N</kbd></button></div>
+      </div>
+      <div class="timeline" id="timeline"></div>
+      <details class="disc" id="ordDisc"><summary>Show all orders <span class="faint" style="font-weight:400">· operator only, never inside the room</span></summary>
+        <div id="ordTable"></div>
+        <p class="sub" id="ordLegend"></p></details>
+    </section>
+
+    <!-- SOLO -->
+    <section class="view" id="v-solo">
+      <div class="vhead"><h1>Solo round</h1><span class="sub">One listener in the room drives this panel from the phone form</span><span class="sp"></span>
+        <button class="btn ghost" id="soloEnd" style="display:none">End round</button></div>
+      <div class="card hero" id="soloIdle">
+        <h2>Before you go in</h2>
+        <ul class="soloreq">
+          <li><b>MiniDSP over USB works:</b> Output view → Apply test gains automatically ticked → Check connection → Set design now. <span id="soloDsp"></span></li>
+          <li><b>Setup checklist done</b> (filters, electrical check, level taped). Rp 8.2 Ω, one vent open: Part C and D are not run solo.</li>
+          <li><b>The PC stays awake:</b> no suspend or screen lock, charger in. Internet on (the phone reaches the PC through listening.madsrudolph.dev). <span id="soloNet"></span></li>
+        </ul>
+        <label class="switch"><input type="checkbox" id="soloPartA" checked> Include Part A (4 tracks, the design)</label>
+        <div style="margin-top:14px;display:flex;gap:10px;align-items:center"><button class="btn ok" id="soloStart">Start solo round</button><span class="sub" id="soloProb"></span></div>
+        <p class="sub" style="margin-top:12px">Part B gets a fresh random order of D, D, L, H, drawn by the server. Only this panel process knows it, and it never shows it: it sets Out 1 over USB before each sample (both outputs every time, and every sample starts 2.5 s after the tap, changed or not). The results page decodes the round afterwards (listener <span class="mono">&lt;n&gt;S</span>). Run a second round for a second, independent order.</p>
+      </div>
+      <div class="card hero" id="soloLive" style="display:none">
+        <div class="grp" id="soloRound"></div>
+        <div style="display:flex;align-items:baseline;gap:18px;flex-wrap:wrap"><div><div class="sub">Code for the phone</div><div class="mono" id="soloCode" style="font-size:64px;font-weight:700;letter-spacing:.12em;line-height:1.1"></div></div>
+          <div class="sub" style="max-width:420px">On the phone: <b>listening.madsrudolph.dev</b> → "Solo: my phone runs the PC" → this code. Each listening page starts its excerpt by itself.</div></div>
+        <div class="setnote" id="soloLink" style="margin-top:12px"></div>
+        <div class="setnote" id="soloNow"></div>
+        <div id="soloHist" class="sub mono" style="margin-top:10px"></div>
+      </div>
+    </section>
+
+    <!-- TRACKS -->
+    <section class="view" id="v-tracks">
+      <div class="vhead"><h1>Test tracks</h1><span class="sp"></span><span class="sub">Saved as you type <span id="saveState" class="faint"></span></span></div>
+      <div class="toolbar">
+        <button class="tbtn" id="bPartB"><span class="play"><svg width="14" height="14"><use href="#i-play"/></svg></span>Part B sample · 2 → 3 <kbd>B</kbd></button>
+        <button class="tbtn" id="bPartC"><span class="play"><svg width="14" height="14"><use href="#i-play"/></svg></span>Part C sample · 4 → 2 <kbd>C</kbd></button>
+        <label class="mini" style="margin-left:8px">Gap <input class="field num" id="gap" type="number" min="0" max="20" step="0.5" style="width:56px"> s</label>
+        <span class="spc"></span>
+        <span class="faint" style="font-size:12px"><kbd>1</kbd>–<kbd>4</kbd> play · <kbd>Space</kbd> stop</span>
+        <button class="btn ghost" id="bReset">Reset to sheet</button>
+      </div>
+      <div class="colh"><span></span><span>Name</span><span>Source</span><span class="c4">File or link</span><span>Start</span><span>End</span><span>Length</span></div>
+      <div class="trows" id="trackRows"></div>
+      <details class="disc"><summary>Streaming notes</summary><div class="prose" id="streamNotes"></div></details>
+    </section>
+
+    <!-- LIBRARY -->
+    <section class="view" id="v-lib">
+      <div class="vhead"><h1>Library</h1><span class="sp"></span><span class="sub" id="libRoot"></span></div>
+      <div class="lib">
+        <div class="albums" id="albums"></div>
+        <div>
+          <div class="ahead"><div class="cover"><svg width="34" height="34"><use href="#i-disc"/></svg></div>
+            <div style="min-width:0"><div class="sub" id="albArtist">Library</div><h2 id="albTitle">Choose an album</h2><div class="sub" id="albInfo"></div></div>
+            <button class="play" id="albPlay" disabled aria-label="Play album"><svg width="22" height="22"><use href="#i-play"/></svg></button></div>
+          <div class="tl2" id="albTracks"><div class="empty">Pick an album on the left. Playing from here stops any test track.</div></div>
+          <div class="libopts">
+            <label class="switch"><input type="checkbox" id="libMono">Mono (L+R)/2</label>
+            <label class="switch"><input type="checkbox" id="libMatch">Match −23 LUFS</label>
+            <label class="mini">Offset <input class="field num" id="libOff" type="number" step="1"> dB</label>
+            <span id="libGain" class="faint"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PLAYERS -->
+    <section class="view" id="v-players">
+      <div class="vhead"><h1>Players</h1><span class="sub">Spotify, Tidal or Qobuz in a browser, tidal-hifi</span><span class="sp"></span>
+        <button class="btn" id="openSpotify">Open Spotify</button></div>
+      <div class="pls" id="players"></div>
+      <details class="disc"><summary>Streaming notes</summary><div class="prose" id="streamNotes2"></div></details>
+    </section>
+
+    <!-- OUTPUT -->
+    <section class="view" id="v-out">
+      <div class="vhead"><h1>Output</h1></div>
+      <div class="rows">
+        <div class="orow"><div class="l">MiniDSP gains<small>USB control through the open-source minidsp-rs CLI</small></div>
+          <div><label class="switch"><input type="checkbox" id="dspAuto"> Apply test gains automatically</label>
+            <div class="sub" id="dspStatus" style="margin-top:8px"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" id="dspCheck">Check connection</button><button class="btn ghost" id="dspDesign">Set design now (Out 1 −5.8 / Out 2 0 dB)</button><button class="btn ghost" id="dspFilters">Load System D filters</button></div>
+            <div class="sub faint" style="margin-top:6px">Load System D filters writes the crossover from <code>data/dsp/MiniDSP_*.txt</code> (2 biquads per output), bypasses PEQ / FIR / compressor and crossover group 2, sets invert off, delay 0, unmute, routes Inputs 1+2 → Outputs 1+2 and ends at the design gains. Sample rate (96 kHz) and saving a preset are not covered: check those in the setup.</div>
+            <div class="sub" style="margin-top:8px">2x4 HD on USB to this PC. Before each guided step plays, the panel sets Output 1 to that step's level (L −11.6, D −5.8, H 0 dB) and Output 2 to 0 dB. It never touches the crossover, routing or anything else. If the gain cannot be set, the step does not play. Off = the old manual way (set Out 1 by hand, ✓ Set done).</div></div></div>
+        <div class="orow"><div class="l">System output<small>PipeWire default. Spotify and browsers always play here.</small></div>
+          <div><div class="big" id="sinkInfo"></div><div class="sub" id="sinkSub" style="margin-top:4px"></div></div></div>
+        <div class="orow"><div class="l">Panel output<small>Local files and check tones.</small></div>
+          <div><select class="field" id="devSel" style="width:100%;max-width:520px"></select>
+            <div class="sub" style="margin-top:8px">Panel volume fixed at <span class="mono" style="color:var(--text)">100 %</span>. Set the level once with the amplifier knob, tape it, and change no volume during the test.</div></div></div>
+        <div class="orow"><div class="l">Library folder<small>The first folder that exists is used.</small></div>
+          <div><div style="display:flex;gap:8px;flex-wrap:wrap"><input class="field" id="libDir" placeholder="Automatic" style="flex:1 1 300px"><button class="btn" id="libDirSave">Use</button><button class="btn ghost" id="libRescan">Rescan</button></div>
+            <div class="sub" id="libCands" style="margin-top:8px"></div></div></div>
+        <div class="orow"><div class="l">Target loudness<small>Local test tracks and the library.</small></div>
+          <div><label class="mini"><input class="field num" id="target" type="number" step="0.5" style="width:72px"> LUFS</label>
+            <div class="sub" style="margin-top:8px">−23 LUFS is what make_excerpts.py used. Fades are 0.5 s at both ends.</div></div></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- transport -->
+<footer class="transport">
+  <div class="np idle" id="np">
+    <div class="cover" id="npCover"><svg width="22" height="22"><use href="#i-wave"/></svg></div>
+    <div style="min-width:0"><div class="t" id="npTitle">Nothing playing</div><div class="s" id="npSub"></div></div>
+  </div>
+  <div class="center">
+    <div class="ctls">
+      <button class="ibtn" id="tPrev" aria-label="Previous track" hidden><svg width="16" height="16"><use href="#i-prev"/></svg></button>
+      <button class="txt" id="tExt15" title="This excerpt 15 s longer (this play only)">+15s</button>
+      <button id="tPause" aria-label="Pause or resume"><svg width="18" height="18" id="tPauseIc"><use href="#i-pause"/></svg></button>
+      <button class="txt" id="tExt30" title="This excerpt 30 s longer (this play only)">+30s</button>
+      <button class="ibtn" id="tNext" aria-label="Next track" hidden><svg width="16" height="16"><use href="#i-next"/></svg></button>
+      <button id="tStop" title="Stop (Space or Esc)" aria-label="Stop" style="margin-left:10px"><svg width="16" height="16"><use href="#i-stop"/></svg></button>
+    </div>
+    <div class="pbar"><span id="tEl">0:00</span><div class="ptrack" id="tTrack"><div class="fill" id="tFill"></div></div><span id="tLen">0:00</span></div>
+  </div>
+  <div class="right" id="tRight"></div>
+</footer>
+
+<div class="pop" id="pop"><h4>Do not change during the test</h4><ul>
+  <li>The amplifier volume</li><li>More than one thing at a time</li><li>The 325 Hz crossover frequency or its coefficients</li>
+  <li>MiniDSP PEQ / Comp / FIR (they stay bypassed)</li><li>The midrange filter parts</li><li>Polarity</li></ul></div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+// ---------------- helpers ----------------
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = s => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const sgn = x => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(1);
+const ICON = n => `<svg width="14" height="14"><use href="#i-${n}"/></svg>`;
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+                set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+async function api(path, body) {
+  const opt = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+  const r = await fetch(path, opt);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { toast(j.error || ('Error ' + r.status)); throw new Error(j.error); }
+  return j;
+}
+let toastT = null;
+function toast(t, info) { const el = $('toast'); el.textContent = t; el.className = 'toast on' + (info ? ' info' : ''); clearTimeout(toastT); toastT = setTimeout(() => el.className = 'toast', 7000); }
+
+// ---------------- navigation ----------------
+let view = store.get('view', 'steps');
+function show(v) {
+  if (!$('v-' + v)) v = 'steps';
+  view = v; store.set('view', v);
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  if (v === 'players') pollPlayers();
+  if (v === 'out') loadDevices();
+  if (v === 'lib') loadLibrary();
+}
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => show(b.dataset.v));
+$('dontBtn').onclick = e => { e.stopPropagation(); $('pop').classList.toggle('on'); };
+document.addEventListener('click', e => { if (!$('pop').contains(e.target)) $('pop').classList.remove('on'); });
+
+// ---------------- state ----------------
+let S = null, LIB = null, PLAYERS = [], ST = null;
+async function loadSettings() { S = await api('/api/settings'); renderTracks(); renderSteps(); renderLibOpts(); }
+async function saveSettings(patch) {
+  $('saveState').textContent = '· saving …';
+  try { const r = await api('/api/settings', patch); S = r.settings; $('saveState').textContent = '· saved'; return r; }
+  catch (e) { $('saveState').textContent = '· not saved'; }
+}
+// Alternative songs per track: chips under the row; clicking one swaps it with the current song.
+const songName = a => a.title || (a.kind === 'stream' ? (a.uri || 'stream') : String(a.source || '').split('/').pop().replace(/\.flac$/i, ''));
+function altsHtml(t) {
+  const alts = t.alts || [];
+  return (alts.length ? '<span>Alternatives:</span>' : '') + alts.map((a, j) =>
+    `<span class="alt"><button data-alt="use" data-j="${j}" title="Use this song for this track (the current one becomes an alternative)">⇄ ${esc(songName(a))}<span class="t">${fmt(a.start)}–${fmt(a.start + a.length)}</span></button>` +
+    `<button class="x" data-alt="delete" data-j="${j}" title="Remove this alternative">×</button></span>`).join('') +
+    `<button class="linkb addalt" data-alt="save" data-j="0" title="Keeps this song and its times as an alternative. Then paste the new song's link and set its times on this row.">+ keep a copy as alternative</button>`;
+}
+async function altAction(i, action, j) {
+  if (action === 'delete' && !confirmDel(i, j)) return;
+  const r = await api('/api/track/alt', { track: i, action, index: j });
+  if (r.message) toast(r.message, true);
+  else if (action === 'save') toast('Saved. Now paste the new song and set its times; the copy stays one click away.', true);
+  S = await api('/api/settings'); renderTracks(); renderSteps();
+}
+function confirmDel(i, j) {          // no browser dialogs: a second click within 3 s confirms
+  const k = i + ':' + j, now = Date.now();
+  if (confirmDel.k === k && now - confirmDel.t < 3000) return true;
+  confirmDel.k = k; confirmDel.t = now; toast('Click × again to remove that alternative.', true); return false;
+}
+const trackPatch = (i, f, v) => { const tr = S.tracks.map(() => ({})); tr[i][f] = v; return saveSettings({ tracks: tr }); };
+const tracksPatch = (i, obj) => { const tr = S.tracks.map(() => ({})); Object.assign(tr[i], obj); return saveSettings({ tracks: tr }); };
+const parseT = v => { v = String(v).trim().replace(',', '.'); if (!v) return 0;
+  const p = v.split(':').map(Number); return p.some(isNaN) ? NaN : p.reduce((a, x) => a * 60 + x, 0); };
+const playTracks = (list, label) => { cancelAuto(); return api('/api/play', { tracks: list, label }); };
+
+// ---------------- streaming notes ----------------
+const STREAM_NOTES = `<p><b>Local files are the most controllable source.</b> With a local file the panel sets start, length, 0.5 s fades,
+  loudness (−23 LUFS) and mono (left = right). With a streaming player it controls only start and length; level, mono and fades are up to the player,
+  and the stream is lossy or at least outside the panel's control.</p>
+  <p>Spotify, Settings → Playback and Audio quality:</p>
+  <ul><li>Streaming quality <b>Lossless</b> if offered, otherwise <b>Very high</b>.</li>
+  <li><b>Normalize volume on</b>. Level <b>Normal</b> (about −14 LUFS) works if all four test tracks come from Spotify. When mixing Spotify and local tracks choose
+      <b>Quiet</b> (about −23 LUFS, like the local excerpts), otherwise the local tracks play about 9 dB quieter.</li>
+  <li><b>Crossfade, Automix and Equalizer off</b>; Spotify volume at <b>100 %</b>.</li>
+  <li>Spotify plays <b>stereo</b>: the MiniDSP must route <b>Input 1 and Input 2</b> to both outputs.</li>
+  <li>Spotify and browsers play to the <b>system default output</b> (see Output): make it the Modi.</li>
+  <li>Other players (Tidal, Qobuz in a browser): open the track in the player first; the panel plays whatever is loaded there.</li></ul>`;
+$('streamNotes').innerHTML = STREAM_NOTES; $('streamNotes2').innerHTML = STREAM_NOTES;
+
+// ---------------- tracks ----------------
+const fam = n => (n || '').replace('org.mpris.MediaPlayer2.', '').replace(/\.instance_?\d+.*$/, '');
+const isSpotify = n => fam(n) === 'spotify';
+function libraryOptions(sel) {
+  let h = '', found = false;
+  for (const a of (LIB?.artists || [])) for (const al of a.albums) {
+    h += `<optgroup label="${esc(a.name + ' – ' + al.name.replace(/\s*\[Vinyl\]/, ''))}">`;
+    for (const t of al.tracks) { const on = t.rel === sel; found ||= on; h += `<option value="${esc(t.rel)}"${on ? ' selected' : ''}>${esc(a.name + ' – ' + t.name.replace(/^\d+(-\d+)?\s*-\s*/, ''))}</option>`; }
+    h += '</optgroup>';
+  }
+  if (!found) h = `<option value="${esc(sel)}" selected>${esc(sel.split('/').pop())} (not in library)</option>` + h;
+  return h;
+}
+function playerOptions(sel) {
+  let found = false;
+  let h = PLAYERS.filter(p => !p.remote).map(p => { const on = !found && (p.name === sel || p.family === fam(sel)); found ||= on; return `<option value="${esc(p.name)}"${on ? ' selected' : ''}>${esc(p.identity)}</option>`; }).join('');
+  if (!found) h = `<option value="${esc(sel)}" selected>${esc(fam(sel) || 'player')} · not running</option>` + h;
+  if (!PLAYERS.some(p => !p.remote && p.family === 'spotify') && fam(sel) !== 'spotify') h += `<option value="org.mpris.MediaPlayer2.spotify">Spotify · not running</option>`;
+  return h;
+}
+function renderTracks() {
+  const box = $('trackRows'); box.innerHTML = '';
+  S.tracks.forEach((t, i) => {
+    const st = t.kind === 'stream';
+    const d = document.createElement('div'); d.className = 'trow'; d.id = 'trk' + i;
+    d.innerHTML = `
+      <button class="play" data-play title="Play track ${i + 1} (key ${i + 1})">${i + 1}</button>
+      <input class="field nm" data-f="label" value="${esc(t.label)}" aria-label="Name">
+      <div class="seg"><button data-kind="local" class="${st ? '' : 'on'}">Local</button><button data-kind="stream" class="${st ? 'on' : ''}">Stream</button></div>
+      <div class="src">${st
+        ? `<select class="field plsel" data-f="player" aria-label="Player">${playerOptions(t.player)}</select>` +
+          (isSpotify(t.player) ? `<input class="field mono" data-f="uri" value="${esc(t.uri)}" placeholder="Spotify link or spotify:track:…" style="font-size:12px">`
+                               : `<span class="faint" style="align-self:center;font-size:12.5px">Plays whatever is loaded in the player</span>`)
+        : `<select class="field" data-f="source" aria-label="File">${libraryOptions(t.source)}</select>`}</div>
+      <input class="field num tin" data-f="start" value="${fmt(t.start)}" aria-label="Start">
+      <input class="field num tin" data-f="end" value="${fmt(t.start + t.length)}" aria-label="End (time in the song)" title="Time in the song where the excerpt stops">
+      <span class="len" title="Length of the excerpt = End − Start">${fmt(t.length)}</span>
+      <div class="meta" id="tinfo${i}"></div>
+      <div class="alts">${altsHtml(t)}</div>`;
+    box.appendChild(d);
+    d.querySelector('[data-play]').onclick = () => playTracks([i]);
+    d.querySelectorAll('[data-alt]').forEach(b => b.onclick = () => altAction(i, b.dataset.alt, +b.dataset.j));
+    d.querySelectorAll('[data-kind]').forEach(b => b.onclick = async () => { await trackPatch(i, 'kind', b.dataset.kind); renderTracks(); });
+    d.querySelectorAll('[data-f]').forEach(el => el.onchange = async () => {
+      const f = el.dataset.f, t0 = S.tracks[i], end0 = t0.start + t0.length;
+      if (f === 'end') {                                   // End is a time in the song: store it as a length
+        const len = parseT(el.value) - t0.start;
+        if (!(len >= 1.5)) { el.classList.add('bad'); el.title = 'End must be at least 2 s after Start'; return; }
+        await tracksPatch(i, { length: len });
+      } else if (f === 'start') {                          // moving Start keeps End where it was
+        const st = parseT(el.value), len = end0 - st;
+        if (isNaN(st)) { el.classList.add('bad'); el.title = 'Write the time as m:ss, e.g. 4:24'; return; }
+        await tracksPatch(i, len >= 1.5 ? { start: st, length: len } : { start: st });
+      } else await trackPatch(i, f, el.value);
+      if (['player', 'uri', 'start', 'end'].includes(f)) renderTracks();
+    });
+  });
+  $('gap').value = S.gap;
+  renderTrackInfo();
+}
+function renderTrackInfo() {
+  if (!S || !ST) return;
+  S.tracks.forEach((t, i) => {
+    const el = $('tinfo' + i); if (!el) return;
+    const inf = ST.tracks[i] || {}; let h = '';
+    if (t.kind === 'stream') {
+      const live = PLAYERS.find(p => !p.remote && (p.name === t.player || p.family === fam(t.player)));
+      h += `<span class="mini"><span class="dot ${live ? 'ok' : 'err'}" style="margin:0"></span>${esc(live ? live.identity : fam(t.player))} ${live ? 'running' : 'not running'}</span>`;
+      if (isSpotify(t.player) && !t.uri) h += `<span class="w">Paste a Spotify link</span>`;
+      h += t.title ? `<span>♪ <span style="color:var(--text)">${esc(t.title)}</span></span>` : `<span>Title appears after the first play</span>`;
+      h += `<button class="linkb" data-lt="${i}">Load title</button><span class="faint">plays ${fmt(t.start)} → ${fmt(t.start + t.length)} · level, fades and mono set in the player</span>`;
+    } else {
+      if (inf.exists === false) h += `<span class="e">File not found · check the library folder under Output</span>`;
+      if (inf.lufs !== undefined) {
+        h += `<span><span class="mono">${S.target_lufs} LUFS</span> · <span class="mono">${sgn(inf.gain)} dB</span> · mono · fades</span>`;
+        h += `<span class="faint">plays ${fmt(t.start)} → ${fmt(t.start + t.length)} · measured ${inf.lufs.toFixed(1)} LUFS · peak ${inf.peak_after.toFixed(1)} dBTP</span>`;
+        if (inf.peak_after > -1) h += `<span class="w">Peak above −1 dBTP</span>`;
+      } else if (inf.exists !== false) h += `<span>Measuring loudness …</span>`;
+    }
+    if (inf.warn) h += `<span class="w">${esc(inf.warn)}</span>`;
+    if (el.dataset.h !== h) {
+      el.dataset.h = h; el.innerHTML = h;
+      el.querySelectorAll('[data-lt]').forEach(b => b.onclick = async () => {
+        const r = await api('/api/track/load_title', { track: +b.dataset.lt }); toast(r.message || '', true); S = await api('/api/settings'); renderTrackInfo();
+      });
+    }
+  });
+}
+$('gap').onchange = () => saveSettings({ gap: +$('gap').value });
+$('bReset').onclick = async () => { if (!confirm('Put all four tracks back to the vinyl excerpts from make_excerpts.py (90 s each)?')) return;
+  const r = await api('/api/settings/reset_tracks', {}); S = r.settings; renderTracks(); };
+$('bPartB').onclick = () => playTracks([1, 2], 'Part B sample');
+$('bPartC').onclick = () => playTracks([3, 1], 'Part C sample');
+
+// ---------------- transport ----------------
+let lastMsg = '';
+$('tStop').onclick = () => { cancelAuto(); api('/api/stop', {}); };
+$('tPause').onclick = () => api('/api/pause', {});
+$('tExt15').onclick = () => api('/api/extend', { seconds: 15 });
+$('tExt30').onclick = () => api('/api/extend', { seconds: 30 });
+$('tPrev').onclick = () => api('/api/prev', {});
+$('tNext').onclick = () => api('/api/next', {});
+$('tTrack').onclick = e => {
+  if (!ST || ST.now.mode !== 'library' || !ST.now.length) return;
+  const r = $('tTrack').getBoundingClientRect(); api('/api/seek', { pos: ST.now.length * (e.clientX - r.left) / r.width });
+};
+function renderNow() {
+  const n = ST.now, trk = n.track !== undefined ? S?.tracks[n.track] : null;
+  const test = n.mode === 'test' || n.mode === 'stream', lib = n.mode === 'library';
+  let title = 'Nothing playing', sub = '', el = 0, len = 0;
+  if (n.cue) { title = n.title; sub = n.rate ? 'Rating time starts after this' : 'The music follows'; el = n.elapsed; }
+  else if (test) {
+    title = `Test track ${n.track + 1} · ${trk ? trk.label : ''}`;
+    sub = n.phase === 'loading' ? 'Loading in the player …' : (n.title || '') + (n.source === 'stream' ? ' · streaming' : n.gain !== undefined ? ` · ${sgn(n.gain)} dB` : '');
+    el = n.elapsed; len = n.length;
+  } else if (n.mode === 'gap') { title = `Next: ${n.next}`; sub = `Starts in ${n.gap_left.toFixed(1)} s`; }
+  else if (lib) { title = n.finished ? 'Album finished' : (n.title || ''); sub = `Library · ${(n.playlist_pos ?? 0) + 1} of ${n.playlist_count || '?'}${n.gain_note ? ' · ' + n.gain_note : ''}`; el = n.elapsed; len = n.length; }
+  else if (n.mode === 'tone') { title = n.title.replace(/ \(loops until Stop\)/, ''); sub = 'Check tone · loops until Stop'; el = n.elapsed; }
+  else if (AUTO && AUTO.phase !== 'playing') { title = AUTO.phase === 'count' ? `Rating time · next in ${fmt((AUTO.until - Date.now()) / 1000)}` : 'Waiting for ✓ Set done'; sub = 'Auto-run · Cancel in the Steps view'; }
+  else if (n.since_end !== undefined) { title = 'Finished'; sub = `${fmt(n.since_end)} ago · rating time`; }
+  $('npTitle').textContent = title; $('npSub').textContent = sub;
+  $('np').classList.toggle('idle', !n.mode && n.since_end === undefined);
+  $('npCover').classList.toggle('live', !!n.mode);
+  const off = (test && !n.cue && trk) ? (+trk.start || 0) : 0;   // test tracks show the song's own clock: 4:24 → 5:20
+  $('tEl').textContent = fmt(off + el); $('tLen').textContent = len ? fmt(off + len) : (n.mode === 'tone' ? '∞' : '0:00');
+  $('tFill').style.width = (len ? Math.min(100, 100 * el / len) : 0) + '%';
+  $('tTrack').classList.toggle('seekable', lib);
+  $('tExt15').disabled = $('tExt30').disabled = !test;
+  $('tPause').disabled = !(test || lib || n.mode === 'tone');
+  const icon = n.paused ? 'play' : 'pause';
+  if ($('tPauseIc').dataset.i !== icon) { $('tPauseIc').dataset.i = icon; $('tPauseIc').innerHTML = `<use href="#i-${icon}"/>`; }
+  $('tPrev').hidden = $('tNext').hidden = !lib;
+  const c = n.chain;
+  const right = c && c.labels.length > 1
+    ? `<span class="faint" style="font-size:12px;margin-right:4px">${esc(c.name)}</span>` + c.labels.map((l, k) => `<span class="cchip ${k === c.index ? 'on' : k < c.index ? 'done' : ''}">${esc(l.replace('Track ', 'T'))}</span>`).join('') : '';
+  if ($('tRight').dataset.h !== right) { $('tRight').dataset.h = right; $('tRight').innerHTML = right; }
+  if (n.message && n.message !== lastMsg) toast(n.message);
+  lastMsg = n.message;
+  document.querySelectorAll('.trow').forEach((d, i) => d.classList.toggle('playing', test && n.track === i));
+  // sidebar status
+  const o = ST.output || {}, desc = o.default_desc || '?';
+  const dev = ST.audio_device === 'auto' ? desc : ST.audio_device.replace(/^pipewire\//, '');
+  const modi = /modi|schiit/i.test(dev);
+  $('outDot').className = 'dot ' + (modi ? 'ok' : 'warn');
+  $('outName').textContent = dev.replace(/\s*\(.*?\)\s*/g, ' ').replace(/Headphones \/ Line 1-2/, '').trim();
+  $('outSub').textContent = modi ? 'Output' : 'Not the Modi';
+  $('mpvDot').className = 'dot ' + (ST.mpv_ok ? 'ok' : 'err'); $('mpvTxt').textContent = ST.mpv_ok ? 'Player ready' : 'Player restarting …';
+  $('testPill').hidden = !ST.null_audio;
+  $('sinkInfo').innerHTML = `<span class="dot ${/modi|schiit/i.test(desc) ? 'ok' : 'warn'}"></span>${esc(desc)}`;
+  $('sinkSub').innerHTML = `System volume <span class="mono" style="color:var(--text)">${esc(o.default_volume)}</span>${o.default_mute ? ' · <span style="color:var(--err)">muted</span>' : ''}` +
+    (/modi|schiit/i.test(desc) ? '' : ' · on the day this must be the Schiit Modi');
+  if (lib) document.querySelectorAll('#albTracks .tr2').forEach(r => r.classList.toggle('on', !!n.path && n.path.endsWith(r.dataset.rel)));
+  if (lib && n.gain_note) $('libGain').textContent = 'Level ' + n.gain_note;
+}
+async function poll() {
+  try { ST = await api('/api/status'); autoTick(); renderNow(); renderTrackInfo(); renderMiniDsp(); renderDspNote(); }
+  catch (e) { $('npTitle').textContent = 'Panel not reachable · is control_panel.py running?'; }
+  setTimeout(poll, 250);
+}
+
+// ---------------- steps (one session = three listeners at once) ----------------
+const B_ORDER = { 1: 'DLDH', 2: 'HDLD', 3: 'DHLD', 4: 'LDHD', 5: 'DHDL', 6: 'DLHD' };   // operator sheet, section 4
+const GAIN = { L: '−11.6 dB', D: '−5.8 dB', H: '0 dB' };
+const GAIN_DB = { L: -11.6, D: -5.8, H: 0 };
+const DESIGN_GAINS = { output1: -5.8, output2: 0 };
+const CDESC = { L: 'bass −2 dB', D: 'the design', H: 'bass +2 dB' };
+const RP = { R8: '8.2 Ω', R3: '3.3 Ω' };
+const row = n => ((n - 1) % 6) + 1;
+const cOrder = n => (row(n) % 2 === 1 ? ['R8', 'R3'] : ['R3', 'R8']);
+const dOrder = n => (row(n) % 2 === 1 ? ['open', 'plugged'] : ['plugged', 'open']);   // Part D: odd rows open first
+const DESIGN = [['Out 1', '−5.8 dB'], ['Rp', '8.2 Ω'], ['Vent', '160 mm']];
+function steps(n) {
+  const B = B_ORDER[row(n)].split(''), C = cOrder(n), D = dOrder(n);
+  const s = [{ g: 'Prep', chip: '·', t: 'Before the session', set: { design: true, note: 'Out 2 0 dB, one vent open, the other plugged. These are the design settings for Part A.' }, dsp: DESIGN_GAINS, play: null,
+               after: `Seat three listeners: Left, Middle (reference seat, on axis, at the marked chair), Right. Each writes session ${n} and their seat on the sheet or phone form. No talking, no reactions, don't look at each other's answers.` }];
+  for (let k = 0; k < 4; k++) s.push({ g: 'A', chip: 'A' + (k + 1), t: `Part A · Track ${k + 1}`,
+    set: k === 0 ? { design: true, note: 'Check it is the design, nothing else.' } : { none: 'The design settings stay' },
+    dsp: DESIGN_GAINS, play: [k], cue: 'a' + (k + 1), after: 'The voice asks for the rating, then 40 s rating time. Auto continues by itself; without Auto, press Next.' });
+  let prev = 'D';
+  B.forEach((c, j) => {
+    s.push({ g: 'B', chip: c, t: `Part B · Sample ${j + 1}`,
+      set: c === prev ? { none: `Out 1 stays at ${GAIN[c]}`, badge: c, note: `Condition ${c}, ${CDESC[c]}.` }
+                      : { k: 'Out 1', v: GAIN[c], badge: c, note: `Condition ${c}, ${CDESC[c]}. MiniDSP Output 1 gain, now at ${GAIN[prev]}.`, change: true },
+      dsp: { output1: GAIN_DB[c], output2: 0 }, play: [1, 2], cue: 'b' + (j + 1), after: 'The voice asks for the rating, then 40 s rating time. Set the next Out 1 during it and click ✓ Set done.' });
+    prev = c;
+  });
+  s.push({ g: 'B', chip: 'undo', t: 'After Part B', set: prev === 'D' ? { none: 'Out 1 is already −5.8 dB' } : { k: 'Out 1', v: '−5.8 dB', note: 'Back to the design.', change: true },
+           dsp: DESIGN_GAINS, play: null, after: 'Then Next for Part C.' });
+  let rp = 'R8';
+  ['X', 'Y'].forEach((xy, j) => {
+    s.push({ g: 'C', chip: xy, t: `Part C · Sample ${xy}`,
+      set: { k: 'Rp', v: RP[C[j]], badge: C[j], change: true, note: `Swap Rp on the board, outside the room; the listeners stay seated. If it is already ${RP[C[j]]}, leave it.` },
+      dsp: DESIGN_GAINS, play: [3, 1], cue: 'c' + xy.toLowerCase(), after: `The voice asks for the rating of ${xy}, then 40 s rating time. Swap Rp for the next sample during it and click ✓ Set done.` });
+    rp = C[j];
+  });
+  s.push({ g: 'C', chip: 'undo', t: 'After Part C', set: rp === 'R8' ? { none: 'Rp is already 8.2 Ω, leave it' } : { k: 'Rp', v: '8.2 Ω', note: 'Back to the design.', change: true },
+           dsp: DESIGN_GAINS, play: null, after: S?.part_d ? 'Then Next for Part D.' : 'Then Next.' });
+  if (S?.part_d) {
+    D.forEach((v, j) => s.push({ g: 'D', chip: v === 'open' ? 'O' : 'P', t: `Part D · Sample ${j + 1}`,
+      set: { k: 'Vent', v: v === 'open' ? 'Open 160 mm' : 'Both plugged', badge: v === 'open' ? 'open' : 'plug', change: true, small: true,
+             note: 'All listeners step out. Always pull the plug and refit it, even if nothing changes.' },
+      dsp: DESIGN_GAINS, play: [2], cue: 'd' + (j + 1), after: 'Wait for the rating (Part D is not on the questionnaire yet: write it on the back of the sheet), then Next.' }));
+    s.push({ g: 'D', chip: 'undo', t: 'After Part D', set: D[1] === 'open' ? { none: 'One vent is already open at 160 mm' } : { k: 'Vent', v: 'Open 160 mm', small: true, note: 'Back to the design: one vent open, the other plugged.', change: true },
+             dsp: DESIGN_GAINS, play: null, after: 'Then Next.' });
+  }
+  s.push({ g: 'End', chip: 'end', t: 'Finish', set: { design: true, note: 'Check the design is back before the next session.' }, dsp: DESIGN_GAINS, play: null, endCue: true,
+    after: `Collect the three sheets. Grey line on page 2: session ${n}, Part B ${B.join(' ')}, Part C X = ${C[0]}, Y = ${C[1]}${S?.part_d ? `, Part D ${D.join(' then ')}` : ''}. Then Next session.` });
+  return s;
+}
+function renderSteps() {
+  if (!S) return;
+  const n = Math.max(1, S.listener | 0), st = steps(n), cur = Math.min(S.step | 0, st.length - 1), x = st[cur];
+  $('lNum').value = n; $('partD').checked = !!S.part_d; $('cues').checked = S.cues !== false; $('autoRun').checked = S.auto !== false;
+  $('stepCount').textContent = `Step ${cur + 1} of ${st.length}`;
+  $('hGroup').textContent = { Prep: 'Before the session', A: 'Part A · the design', B: 'Part B · woofer level', C: 'Part C · tweeter level', D: 'Part D · vent', End: 'End of the session' }[x.g];
+  $('hName').textContent = x.t;
+  const z = x.set; let h;
+  if (z.design) h = DESIGN.map(([k, v]) => `<span class="k">${k}</span><span class="v sm">${v}</span>`).join('<span class="sep">·</span>');
+  else if (z.none) h = `<span class="v none">No change</span><span class="k">${esc(z.none)}</span>` + (z.badge ? `<span class="badge">${z.badge}</span>` : '');
+  else h = `<span class="k">${z.k}</span><span class="v${z.small ? ' sm' : ''}">${z.v}</span>` + (z.badge ? `<span class="badge">${z.badge}</span>` : '');
+  $('hSet').innerHTML = h;
+  $('hNote').innerHTML = z.note ? `<span class="dot ${z.change ? 'warn' : ''}"></span><span>${esc(z.note)}</span>` : '';
+  $('hPlay').textContent = x.play ? x.play.map(k => 'Track ' + (k + 1)).join(' → ') : x.endCue ? 'Closing message' : 'Nothing to play';
+  $('hPlayT').textContent = x.play ? (S.cues !== false && x.cue ? 'Voice → ' : '') + x.play.map(k => S.tracks[k].label + (S.tracks[k].kind === 'stream' ? ' (stream)' : '')).join(' → ') : '';
+  if (x.endCue) $('hPlayT').textContent = 'Voice: "The test is now finished. Thank you very much for taking part!"';
+  $('hPlay').classList.toggle('muted', !x.play && !x.endCue);
+  $('sPlay').disabled = !x.play && !x.endCue;
+  $('hAfter').textContent = S.minidsp_auto && x.g === 'B' && x.play
+    ? 'The voice asks for the rating, then 40 s rating time. The panel sets the next Out 1 over USB before the next sample plays; no ✓ Set done needed.'
+    : x.after;
+  renderDspNote();
+  $('sPrev').disabled = cur === 0; $('sNext').disabled = cur === st.length - 1;
+  const groups = [];
+  st.forEach((y, k) => { let g = groups.find(q => q.g === y.g); if (!g) groups.push(g = { g: y.g, items: [] }); g.items.push(k); });
+  $('timeline').innerHTML = groups.map(g => `<div class="tgroup"><div class="tl">${g.g}</div><div class="tc">${g.items.map(k =>
+    `<button class="chip ${k === cur ? 'cur' : k < cur ? 'done' : ''}" data-k="${k}" title="${esc(st[k].t)}">${k < cur ? '<svg width="12" height="12"><use href="#i-check"/></svg>' : st[k].chip === 'undo' ? '<svg width="13" height="13"><use href="#i-undo"/></svg>' : st[k].chip === 'end' ? '·' : esc(st[k].chip)}</button>`).join('')}</div></div>`).join('');
+  $('timeline').querySelectorAll('[data-k]').forEach(b => b.onclick = () => setStep(+b.dataset.k));
+  const B = B_ORDER[row(n)].split(''), C = cOrder(n), D = dOrder(n);
+  $('rowInfo').textContent = `Row ${row(n)} · B ${B.join(' ')} · C ${C.join(' ')}${S.part_d ? ' · D ' + D.map(v => v[0].toUpperCase()).join(' ') : ''}`;
+  let t = `<table class="ord"><tr><th>Session</th><th>B1</th><th>B2</th><th>B3</th><th>B4</th><th>C X</th><th>C Y</th>${S.part_d ? '<th>D1</th><th>D2</th>' : ''}</tr>`;
+  for (let r = 1; r <= 6; r++) { const b = B_ORDER[r].split(''), c = cOrder(r), d = dOrder(r);
+    t += `<tr class="${r === row(n) ? 'me' : ''}"><td>${r}</td>${b.map(q => `<td>${q} ${GAIN[q]}</td>`).join('')}<td>${c[0]}</td><td>${c[1]}</td>${S.part_d ? `<td>${d[0]}</td><td>${d[1]}</td>` : ''}</tr>`; }
+  $('ordTable').innerHTML = t + '</table>';
+  $('ordLegend').textContent = 'L = Out 1 −11.6 dB · D = −5.8 dB (design) · H = 0 dB · R8 = Rp 8.2 Ω · R3 = Rp 3.3 Ω' + (S.part_d ? ' · Part D open = one vent open, plugged = both plugged' : '') + ' · session 7 uses row 1, 8 row 2, and so on.';
+}
+function setStep(k, keepAuto) { if (!keepAuto) cancelAuto(); S.step = k; renderSteps(); saveSettings({ step: k });
+  if (!keepAuto) dspOnEnter(steps(S.listener)[k]); }       // auto-run restores the design itself when it pauses there
+function setSession(n) { cancelAuto(); n = Math.max(1, n | 0); S.listener = n; S.step = 0; renderSteps(); saveSettings({ listener: n, step: 0 }); dspOnEnter(steps(n)[0]); }
+$('lMinus').onclick = () => setSession(S.listener - 1);
+$('lPlus').onclick = () => setSession(S.listener + 1);
+$('lNum').onchange = () => setSession(+$('lNum').value);
+$('lNext').onclick = () => { if (confirm(`Start session ${S.listener + 1}? Check the design settings are back first.`)) setSession(S.listener + 1); };
+$('cues').onchange = async () => { S.cues = $('cues').checked; await saveSettings({ cues: S.cues }); };
+$('partD').onchange = async () => { S.part_d = $('partD').checked; await saveSettings({ part_d: S.part_d }); renderSteps(); };
+// ---------------- solo round (the listener's phone drives the panel) ----------------
+let SOLO = null;
+async function pollSolo() {
+  try { SOLO = await api('/api/solo'); renderSolo(); } catch (e) {}
+  setTimeout(pollSolo, view === 'solo' || SOLO?.active ? 1000 : 4000);
+}
+const ITEM_NAME = { A1: 'Part A · track 1', A2: 'Part A · track 2', A3: 'Part A · track 3', A4: 'Part A · track 4', B1: 'Part B · sample 1', B2: 'Part B · sample 2', B3: 'Part B · sample 3', B4: 'Part B · sample 4', T1: 'Tune · track 1', T2: 'Tune · track 2', T3: 'Tune · track 3', T4: 'Tune · track 4', gain: 'Tune · gain set by hand' };
+function renderSolo() {
+  const x = SOLO; if (!x) return;
+  $('soloIdle').style.display = x.active ? 'none' : '';
+  $('soloLive').style.display = x.active ? '' : 'none';
+  $('soloEnd').style.display = x.active ? '' : 'none';
+  const d = ST?.minidsp || {};
+  $('soloDsp').innerHTML = d.null_audio ? '<span class="faint">(test mode: simulated)</span>'
+    : x.problem ? `<span style="color:var(--err)">${esc(x.problem)}</span>`
+    : d.last_error ? `<span style="color:var(--err)">Last error: ${esc(d.last_error)}</span>`
+    : d.last_gains ? '<span style="color:var(--ok)">Last set OK.</span>' : '<span class="faint">Not set yet this run.</span>';
+  $('soloNet').innerHTML = x.key ? '' : '<span style="color:var(--err)">Admin key missing (web/.admin-key).</span>';
+  $('soloStart').disabled = !!x.problem || !x.key;
+  $('soloProb').textContent = x.problem || '';
+  if (!x.active) return;
+  $('soloRound').textContent = `Solo round ${x.n}${x.partA ? '' : ' · Part B only'}`;
+  $('soloCode').textContent = x.code;
+  const ph = x.phone_age;
+  $('soloLink').innerHTML = `<span class="dot ${x.online ? 'ok' : 'err'}"></span><span>${x.online ? 'Server reached' : 'Server not reached: ' + esc(x.error || '…')}</span>`
+    + `<span class="faint">·</span><span class="dot ${ph != null && ph < 6 ? 'ok' : 'warn'}"></span><span>${ph == null ? 'Phone not connected yet' : ph < 6 ? 'Phone connected' : 'Phone last seen ' + Math.round(ph) + ' s ago'}</span>`;
+  const s = x.state || {};
+  const what = s.item ? ITEM_NAME[s.item] || s.item : '';
+  $('soloNow').innerHTML = s.state === 'error' ? `<span class="dot err"></span><span style="color:var(--err)">${esc(what)}: ${esc(s.msg)}</span>`
+    : s.state === 'playing' || s.state === 'setting' ? `<span class="dot warn"></span><span>${esc(what)} · ${s.state === 'setting' ? 'setting the MiniDSP' : 'playing'}</span>`
+    : s.item ? `<span class="dot ok"></span><span>${esc(what)} · ${esc(s.state)}</span>` : '<span class="faint">Waiting for the phone.</span>';
+  $('soloHist').innerHTML = (x.history || []).map(h => `${esc(h.t)}  ${esc(ITEM_NAME[h.item] || h.item)}  ${esc(h.state)}`).join('<br>');
+}
+$('soloStart').onclick = async () => {
+  $('soloStart').disabled = true;
+  try { const r = await api('/api/solo/start', { partA: $('soloPartA').checked }); toast(`Solo round ${r.solo.n} started. Code ${r.solo.code}.`, true); }
+  catch (e) {} finally { SOLO = await api('/api/solo').catch(() => SOLO); renderSolo(); }
+};
+$('soloEnd').onclick = async () => {
+  const b = $('soloEnd');
+  if (!b.dataset.arm) { b.dataset.arm = 1; b.textContent = 'Click again to end'; setTimeout(() => { delete b.dataset.arm; b.textContent = 'End round'; }, 3000); return; }
+  delete b.dataset.arm; b.textContent = 'End round';
+  await api('/api/solo/end', {}).catch(() => {}); SOLO = await api('/api/solo').catch(() => SOLO); renderSolo();
+};
+
+// ---------------- MiniDSP gains over USB (minidsp-rs) ----------------
+// With "Apply test gains automatically" on, every guided step that plays first sets its Out 1 / Out 2
+// gains; if that fails, the step does NOT play. Steps without music (Prep, After Part B/C/D, Finish)
+// put the design back when they are entered. Off: nothing is sent and the operator sets Out 1 by hand.
+let DSP_BUSY = false, DSP_ERR = '';
+const dspHandles = x => !!(S?.minidsp_auto && x && x.set && x.set.k === 'Out 1');   // the panel sets it, no ✓ Set done
+const needsManualSet = x => needsSet(x) && !dspHandles(x);
+const sameGains = (a, b) => !!(a && b && a.output1 === b.output1 && a.output2 === b.output2);
+async function applyDsp(g) {
+  if (DSP_BUSY) { toast('MiniDSP is still being set, wait a moment.'); return false; }
+  DSP_BUSY = true; renderMiniDsp();
+  try { await api('/api/dsp/gains', g); DSP_ERR = ''; return true; }
+  catch (e) { DSP_ERR = e.message || 'MiniDSP gain could not be set'; return false; }   // api() already showed the error
+  finally { DSP_BUSY = false; renderMiniDsp(); renderDspNote(); }
+}
+async function dspOnEnter(x) {      // entering a step without music: restore its gains (the design) if needed
+  if (!S.minidsp_auto || !x || x.play || !x.dsp || sameGains(ST?.minidsp?.last_gains, x.dsp)) return;
+  await applyDsp(x.dsp);            // the step's note shows the result; api() shows any error
+}
+function renderDspNote() {
+  const el = $('hDsp'); if (!el || !S) return;
+  const x = steps(S.listener)[Math.min(S.step | 0, steps(S.listener).length - 1)];
+  let h = '';
+  if (S.minidsp_auto && x && x.dsp) {
+    const d = ST?.minidsp || {};
+    h = DSP_BUSY ? '<span class="dot warn"></span><span>Setting the MiniDSP over USB …</span>'
+      : DSP_ERR ? `<span class="dot err"></span><span style="color:var(--err)"><b>MiniDSP not set:</b> ${esc(DSP_ERR)}. Fix it (Output view) or turn automatic gains off and set Out 1 by hand.</span>`
+      : d.available === false && !d.null_audio ? '<span class="dot err"></span><span style="color:var(--err)">MiniDSP automatic gains are on, but the minidsp CLI is missing: steps will not play.</span>'
+      : `<span class="dot ok"></span><span>MiniDSP over USB: ${x.play ? 'set to' : 'back to'} Out 1 ${dB(x.dsp.output1)}, Out 2 ${dB(x.dsp.output2)} ${x.play ? 'before this step plays' : 'when this step opens'}${d.null_audio ? ' (simulated in test mode)' : ''}.</span>`;
+  }
+  if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
+}
+async function playStep() {
+  const x = steps(S.listener)[S.step];
+  if (x && x.endCue) { cancelAuto(); playEnd(); return; }
+  if (!x || !x.play) return;
+  if (DSP_BUSY) { toast('MiniDSP is still being set, wait a moment.'); return; }
+  if (S.minidsp_auto && !(await applyDsp(x.dsp || DESIGN_GAINS))) {   // unknown gain: never play
+    cancelAuto(); toast('Not played: the MiniDSP gain could not be set. ' + DSP_ERR); return;
+  }
+  const voice = S.cues !== false && x.cue;
+  try { await api('/api/play', { tracks: x.play, label: x.t, cue: voice ? x.cue : null, after_cue: voice ? 'r' + x.cue : null }); }
+  catch (e) { cancelAuto(); return; }
+  AUTO = S.auto !== false ? { phase: 'playing', step: S.step, session: S.listener, saw: false } : null;
+  renderAuto();
+}
+
+const playEnd = () => api('/api/play', { tracks: [], label: 'End of the session', cue: 'end' });   // "…thank you for taking part"
+
+// ---------------- auto-run: rating prompt, countdown, next step ----------------
+// Plays on by itself only when nothing has to be changed, or after the operator clicks ✓ Set done.
+// Part D (the vent plug is on the speaker, inside the room) is never started automatically.
+let AUTO = null;
+const RATE_S = () => +(S?.rate_secs || 40);
+const nextOf = a => steps(a.session)[a.step + 1];
+const needsSet = x => !!(x && x.play && x.set && x.set.change);
+const autoPlayable = x => !!(x && x.play && x.g !== 'D');
+function cancelAuto() { if (AUTO) { AUTO = null; renderAuto(); } }
+function autoTick() {
+  if (!AUTO) return;
+  const n = ST.now;
+  if (AUTO.phase === 'playing') {
+    if (n.mode) AUTO.saw = true;
+    else if (AUTO.saw && n.since_end !== undefined) { AUTO.phase = 'count'; AUTO.until = Date.now() + RATE_S() * 1000; AUTO.setDone = false; }
+    else if (AUTO.saw) { AUTO = null; }                               // stopped by the operator
+  } else if (AUTO.phase === 'count' && Date.now() >= AUTO.until) {
+    const nx = nextOf(AUTO);
+    if (autoPlayable(nx) && needsManualSet(nx) && !AUTO.setDone) AUTO.phase = 'waitset';
+    else autoAdvance();
+  }
+  renderAuto();
+}
+function lastPlayable(a) { const st = steps(a.session); return !st.slice(a.step + 1).some(y => y.play); }
+function autoAdvance() {
+  const a = AUTO, nx = nextOf(a); AUTO = null;
+  if (lastPlayable(a) && S.cues !== false) playEnd();          // the session's last rating is over: thank the listeners
+  if (!nx) { renderAuto(); return; }
+  setStep(a.step + 1, true);
+  if (autoPlayable(nx) && (!needsManualSet(nx) || a.setDone)) playStep();
+  else { renderAuto(); dspOnEnter(nx); toast(nx.play ? 'Auto-run paused: ' + nx.t + ' is started by hand.' : 'Auto-run paused: ' + nx.t + '. Do it, then Next.', true); }
+}
+function renderAuto() {
+  const box = $('autoBox'); if (!box) return;
+  const on = AUTO && AUTO.phase !== 'playing' && AUTO.session === S.listener;
+  box.classList.toggle('on', !!on);
+  if (!on) return;
+  const nx = nextOf(AUTO), left = Math.max(0, (AUTO.until - Date.now()) / 1000);
+  $('autoCd').textContent = AUTO.phase === 'count' ? fmt(left) : '❚❚';
+  $('autoBar').style.width = AUTO.phase === 'count' ? (100 * (1 - left / RATE_S())) + '%' : '100%';
+  let t;
+  if (!nx || lastPlayable(AUTO)) t = '<b>Rating time.</b> That was the last sample: the voice then thanks the listeners and ends the test.';
+  else if (!autoPlayable(nx)) t = `<b>Rating time.</b> Next: ${esc(nx.t)}. ${nx.play ? 'This one is started by hand.' : 'The panel moves there and waits for you.'}`;
+  else if (dspHandles(nx) && needsSet(nx)) t = `<b>Rating time.</b> Then the panel sets ${esc(nx.set.k)} → ${esc(nx.set.v)} over USB and starts ${esc(nx.t)}. Nothing to do by hand.`;
+  else if (needsSet(nx)) t = `<b>Now set: ${esc(nx.set.k)} → ${esc(nx.set.v)}</b>${nx.set.badge ? ' (' + esc(nx.set.badge) + ')' : ''} for ${esc(nx.t)}, then click ✓ Set done. ` +
+    (AUTO.setDone ? '<b>Done.</b> It plays when the countdown ends.' : AUTO.phase === 'waitset' ? 'Waiting for you.' : 'It will not play before you confirm.');
+  else t = `<b>Rating time.</b> Then ${esc(nx.t)} plays by itself (no setting to change).`;
+  $('autoTxt').innerHTML = t;
+  $('autoSet').style.display = nx && autoPlayable(nx) && needsManualSet(nx) && !AUTO.setDone ? '' : 'none';
+}
+$('autoSet').onclick = () => { if (!AUTO) return; AUTO.setDone = true; if (AUTO.phase === 'waitset') autoAdvance(); else renderAuto(); };
+$('autoGo').onclick = () => { if (!AUTO) return; const nx = nextOf(AUTO);
+  if (autoPlayable(nx) && needsManualSet(nx) && !AUTO.setDone) { toast('Click ✓ Set done first: ' + nx.set.k + ' → ' + nx.set.v, true); return; } autoAdvance(); };
+$('autoCancel').onclick = cancelAuto;
+$('autoRun').onchange = async () => { S.auto = $('autoRun').checked; if (!S.auto) cancelAuto(); await saveSettings({ auto: S.auto }); };
+$('sPlay').onclick = playStep;
+$('sPrev').onclick = () => setStep(Math.max(0, S.step - 1));
+$('sNext').onclick = () => setStep(Math.min(steps(S.listener).length - 1, S.step + 1));
+
+// ---------------- setup checklist (ticks remembered in this browser) ----------------
+const CHECKS = [
+  ['chain', 'Signal chain: PC → USB → Schiit Modi → MiniDSP → amplifier → speaker',
+   'Never connect the DAC straight to the amplifier: without the MiniDSP there is no crossover and the midrange gets the full bass. The output in the sidebar must say the Modi.'],
+  ['route', 'MiniDSP routing, PEQ / Comp / FIR bypassed',
+   'Input 1 (and 2) → Output 1 and Output 2 only; only Xover active. If Spotify is used, route <b>Input 1 and Input 2</b> to both outputs.'],
+  ['xover', 'Output 2 holds the high-pass once',
+   'Output 1 Xover → Advanced: delete everything, paste <code>MiniDSP_woofer_out1.txt</code>, Process. Output 2: paste <code>MiniDSP_midtw_out2.txt</code> <b>once</b> (exactly two biquads), and check the basic Xover page has no extra filter.'],
+  ['gains', 'Out 1 −5.8 dB · Out 2 0 dB · invert off · delay 0',
+   'Sample rate 96 kHz, then save the configuration. Amplifier tone controls flat, loudness off, balance centred.'],
+  ['tones', 'Electrical check with the check tones, volume low',
+   'Read the AC voltage at both amplifier outputs with the speaker connected. <b>100 Hz</b>: ch 2 close to 0, only the woofer plays. <b>325 Hz</b>: ch 2 reads <b>0.5×</b> its 1 kHz voltage; <b>0.25× means the filter is doubled</b>. <b>1 kHz</b>: ch 1 close to 0, only the midrange plays (tweeter faintly). The other way round means the amplifier channels are swapped.', 'tones'],
+  ['board', 'Rp = 8.2 Ω · one vent open at 160 mm, the other plugged',
+   'The 3.3 Ω resistor (≥ 5 W) and a screwdriver ready for Part C. Red to + on every driver.'],
+  ['level', 'Level set with track 4, volume knob taped, never touched again',
+   'Out 1 at −5.8 dB, play track 4, set a comfortably loud level at the middle seat (about 75–80 dB(A)). Tape the knob and write the setting on the operator sheet.', 'level'],
+  ['seats', 'Three seats marked: Left, Middle (reference, on axis), Right',
+   'Three questionnaires per session plus spares, pens, the phone-form QR. A session of three listeners takes about 35 min. The guide does not know the orders; agree the "next" signal.'],
+];
+const loadTicks = () => { try { return JSON.parse(store.get('setup-ticks', '{}')) || {}; } catch (e) { return {}; } };
+function renderChecks() {
+  const t = loadTicks();
+  $('checks').innerHTML = CHECKS.map(([id, what, how, extra]) => `
+    <li class="${t[id] ? 'ok' : ''}"><button class="ck" data-id="${id}" role="checkbox" aria-checked="${!!t[id]}" aria-label="${esc(what)}"><svg width="14" height="14"><use href="#i-check"/></svg></button>
+      <div><div class="what">${esc(what)}</div><div class="how">${how}</div>
+      ${extra === 'tones' ? `<div class="btns"><button class="btn pillb" data-tone="100">${ICON('play')}100 Hz</button><button class="btn pillb" data-tone="325">${ICON('play')}325 Hz</button><button class="btn pillb" data-tone="1000">${ICON('play')}1 kHz</button><button class="btn pillb ghost" data-stop>${ICON('stop')}Stop</button><span class="faint" style="align-self:center;font-size:12px">−12 dBFS · loops until Stop</span></div>` : ''}
+      ${extra === 'level' ? `<div class="btns"><button class="btn pillb" data-t4>${ICON('play')}Track 4</button><button class="btn pillb ghost" data-stop>${ICON('stop')}Stop</button></div>` : ''}</div></li>`).join('');
+  const done = CHECKS.filter(c => t[c[0]]).length;
+  $('setupCount').textContent = `${done} of ${CHECKS.length}`; $('setupBar').style.width = (100 * done / CHECKS.length) + '%';
+  $('checks').querySelectorAll('[data-id]').forEach(b => b.onclick = () => { const t = loadTicks(); t[b.dataset.id] = !t[b.dataset.id]; store.set('setup-ticks', JSON.stringify(t)); renderChecks(); });
+  $('checks').querySelectorAll('[data-tone]').forEach(b => b.onclick = () => api('/api/tone', { hz: b.dataset.tone }));
+  $('checks').querySelectorAll('[data-stop]').forEach(b => b.onclick = () => api('/api/stop', {}));
+  $('checks').querySelectorAll('[data-t4]').forEach(b => b.onclick = () => playTracks([3]));
+}
+$('setupReset').onclick = () => { if (confirm('Untick every item?')) { store.set('setup-ticks', '{}'); renderChecks(); } };
+
+// ---------------- library ----------------
+let curAlbum = null, curTracks = [];
+const albDur = al => al.tracks.reduce((a, t) => a + (t.dur || 0), 0);
+const albMeta = al => `${al.tracks.length} track${al.tracks.length === 1 ? '' : 's'}${albDur(al) ? ' · ' + Math.round(albDur(al) / 60) + ' min' : ''}`;
+async function loadLibrary() {
+  LIB = await api('/api/library');
+  const box = $('albums');
+  $('libRoot').textContent = LIB.root ? (LIB.root.includes('/run/media/') ? 'USB stick' : LIB.root.includes('/mnt/homeserver') ? 'Home server' : 'Local folder') + ' · ' + LIB.root.split('/').slice(-1)[0] : '';
+  const flat = LIB.root ? LIB.artists.flatMap(a => a.albums.map(al => ({ a, al }))) : [];
+  if (!LIB.root) box.innerHTML = '<p class="sub">No library folder found. Plug in the USB stick or set the folder under Output.</p>';
+  else {
+    box.innerHTML = flat.map(({ a, al }, k) =>
+      `<button class="alb${curAlbum === al.name ? ' on' : ''}" data-k="${k}"><div class="cover"><svg width="20" height="20"><use href="#i-disc"/></svg></div>
+        <div style="min-width:0"><div class="t">${esc(al.name.replace(/\s*\[Vinyl\]/, ''))}</div><div class="s">${esc(a.name)} · ${albMeta(al)}</div></div></button>`).join('');
+    box.querySelectorAll('.alb').forEach(b => b.onclick = () => { const { a, al } = flat[+b.dataset.k]; showAlbum(a, al); box.querySelectorAll('.alb').forEach(x => x.classList.toggle('on', x === b)); });
+    const f = flat.find(x => x.al.name === curAlbum); if (f) showAlbum(f.a, f.al);
+  }
+  $('libCands').innerHTML = 'In use <span class="mono" style="color:var(--text)">' + esc(LIB.root || 'none') + '</span><br>Order: ' + (LIB.custom ? esc(LIB.custom) + ' (set here), ' : '') + LIB.candidates.map(esc).join(', ');
+  $('libDir').value = LIB.custom || '';
+}
+function showAlbum(a, al) {
+  curAlbum = al.name; curTracks = al.tracks;
+  $('albArtist').textContent = a.name; $('albTitle').textContent = al.name.replace(/\s*\[Vinyl\]/, '');
+  $('albInfo').textContent = 'Vinyl rip · ' + albMeta(al);
+  $('albPlay').disabled = false;
+  $('albTracks').innerHTML = al.tracks.map((t, k) => `<div class="tr2" data-k="${k}" data-rel="${esc(t.rel)}"><span class="n">${k + 1}</span><svg class="pi" width="14" height="14"><use href="#i-play"/></svg>
+      <span class="nm">${esc(t.name.replace(/^\d+(-\d+)?\s*-\s*/, ''))}</span><span class="d">${t.dur ? fmt(t.dur) : ''}</span></div>`).join('');
+  $('albTracks').querySelectorAll('.tr2').forEach(r => r.onclick = () => playAlbum(+r.dataset.k));
+}
+function playAlbum(k) { if (curTracks.length) api('/api/library/play', { rels: curTracks.map(t => t.rel), index: k }); }
+$('albPlay').onclick = () => playAlbum(0);
+function renderLibOpts() { $('libMono').checked = S.lib_mono; $('libMatch').checked = S.lib_match; $('libOff').value = S.lib_offset; $('target').value = S.target_lufs; }
+$('libMono').onchange = () => saveSettings({ lib_mono: $('libMono').checked });
+$('libMatch').onchange = () => saveSettings({ lib_match: $('libMatch').checked });
+$('libOff').onchange = () => saveSettings({ lib_offset: +$('libOff').value });
+$('target').onchange = () => saveSettings({ target_lufs: +$('target').value });
+$('libDirSave').onclick = async () => { await saveSettings({ library_dir: $('libDir').value }); loadLibrary(); };
+$('libRescan').onclick = async () => { await api('/api/library/rescan', {}); loadLibrary(); };
+
+// ---------------- players ----------------
+$('openSpotify').onclick = () => api('/api/spotify/open', {}).then(() => toast('Starting Spotify …', true));
+async function pollPlayers() {
+  try { PLAYERS = await api('/api/players'); } catch (e) { return; }
+  const box = $('players');
+  const card = p => {
+    if (p.remote) return `<div class="card pl" style="opacity:.6"><div class="art"><svg width="26" height="26"><use href="#i-disc"/></svg></div>
+      <div style="min-width:0"><div class="id">${esc(p.identity)} · ${esc(p.status)}</div><div class="ti">${esc(p.title || 'Nothing loaded')}</div><div class="ar">${esc(p.artist)}</div></div>
+      <div class="ctl"><div class="st">Remote (KDE Connect), not controlled</div></div></div>`;
+    const art = /^https?:/.test(p.art) ? `<img src="${esc(p.art)}" alt="">` : `<svg width="26" height="26"><use href="#i-disc"/></svg>`;
+    const st = p.streams.length ? p.streams.map(s => `${esc(s.sink.replace(/\s*\(.*?\)/g, ''))} · ${esc(s.volume)}${s.mute ? ' · muted' : ''}`).join('<br>') : 'No audio stream yet';
+    const odd = p.streams.some(s => s.mute || s.volume !== '100%');
+    return `<div class="card pl"><div class="art">${art}</div>
+      <div style="min-width:0"><div class="id"><span class="dot ${p.status === 'Playing' ? 'ok' : ''}" style="margin:0"></span>${esc(p.identity)} · ${esc(p.status)}</div>
+        <div class="ti">${esc(p.title || 'Nothing loaded')}</div><div class="ar">${esc(p.artist)}</div></div>
+      <div class="ctl"><button class="ibtn" data-n="${esc(p.name)}" data-a="Previous" aria-label="Previous"><svg width="16" height="16"><use href="#i-prev"/></svg></button>
+        <button class="play" data-n="${esc(p.name)}" data-a="PlayPause" aria-label="Play or pause"><svg width="16" height="16"><use href="#i-${p.status === 'Playing' ? 'pause' : 'play'}"/></svg></button>
+        <button class="ibtn" data-n="${esc(p.name)}" data-a="Next" aria-label="Next"><svg width="16" height="16"><use href="#i-next"/></svg></button>
+        <div class="st">${st}${odd ? `<br><button class="linkb" data-reset="${esc(p.name)}">Reset stream to 100 %</button>` : ''}</div></div></div>`;
+  };
+  const loc = PLAYERS.filter(p => !p.remote), rem = PLAYERS.filter(p => p.remote);
+  const h = PLAYERS.length ? loc.map(card).join('') + (rem.length ? `<p class="sub" style="grid-column:1/-1;margin:8px 0 0">On other devices (KDE Connect): shown only, the panel never pauses or controls these.</p>` + rem.map(card).join('') : '') : '<p class="sub">No media players are running. Start Spotify, or open Tidal or Qobuz in a browser tab and press play once.</p>';
+  if (box.dataset.h !== h) {
+    box.dataset.h = h; box.innerHTML = h;
+    box.querySelectorAll('[data-a]').forEach(b => b.onclick = () => api('/api/player', { name: b.dataset.n, action: b.dataset.a }).then(pollPlayers));
+    box.querySelectorAll('[data-reset]').forEach(b => b.onclick = () => api('/api/player/reset_stream', { name: b.dataset.reset }).then(pollPlayers));
+  }
+  const sig = PLAYERS.map(p => p.name).join('|');
+  if (sig !== pollPlayers.sig) { pollPlayers.sig = sig; if (S && S.tracks.some(t => t.kind === 'stream') && !document.activeElement.closest('.trow')) renderTracks(); }
+}
+setInterval(() => { if (view === 'players' || view === 'tracks') pollPlayers(); }, 2000);
+
+// ---------------- output ----------------
+async function loadDevices() {
+  const r = await api('/api/devices');
+  $('devSel').innerHTML = r.devices.map(d => `<option value="${esc(d.name)}"${d.name === r.selected ? ' selected' : ''}>${esc(d.name === 'auto' ? 'Follow the system default' : d.description)}</option>`).join('')
+    + (r.devices.find(d => d.name === r.selected) ? '' : `<option selected value="${esc(r.selected)}">${esc(r.selected)} (not connected)</option>`);
+}
+$('devSel').onchange = () => api('/api/device', { device: $('devSel').value }).then(() => toast('Panel output changed.', true));
+$('dspAuto').onchange = async () => {
+  S.minidsp_auto = $('dspAuto').checked;
+  await saveSettings({ minidsp_auto: S.minidsp_auto });
+  renderSteps(); renderAuto(); renderMiniDsp();
+};
+const dB = v => (v === 0 ? '0' : (v < 0 ? '−' : '+') + Math.abs(v)) + ' dB';
+function renderMiniDsp() {
+  if (!S || !$('dspAuto')) return;
+  if (document.activeElement !== $('dspAuto')) $('dspAuto').checked = !!S.minidsp_auto;
+  const d = ST?.minidsp || {}, g = d.last_gains;
+  const last = g ? `Last set${d.simulated ? ' (simulated)' : ''}: Out 1 ${dB(g.output1)}, Out 2 ${dB(g.output2)}` : 'Gains not set by the panel yet (unknown)';
+  let h;
+  if (d.null_audio) h = `<span class="dot"></span>Silent test mode: commands are <b>simulated</b>, nothing is sent to the MiniDSP. ${esc(last)}.`;
+  else if (!d.available) h = `<span class="dot err"></span><b>minidsp CLI not found.</b> Install minidsp-rs (see README), then restart the panel.`;
+  else h = `<span class="dot ${d.last_error ? 'err' : g ? 'ok' : 'warn'}"></span>minidsp CLI found · ${esc(last)}.`;
+  if (d.last_error) h += `<br><span style="color:var(--err)">Last error: ${esc(d.last_error)}</span>`;
+  if (d.check) h += `<br><span class="faint">Connection check: ${esc(d.check)}</span>`;
+  if (d.filters) h += `<br><span class="faint">Filters: ${esc(d.filters)}</span>`;
+  if ($('dspStatus').dataset.h !== h) { $('dspStatus').dataset.h = h; $('dspStatus').innerHTML = h; }
+  $('dspCheck').disabled = $('dspDesign').disabled = $('dspFilters').disabled = DSP_BUSY;
+}
+$('dspCheck').onclick = async () => {
+  DSP_BUSY = true; renderMiniDsp();
+  try { const r = await api('/api/dsp/check', {}); toast(r.message || 'MiniDSP found.', true); } catch (e) {}
+  finally { DSP_BUSY = false; renderMiniDsp(); }
+};
+$('dspFilters').onclick = async () => {
+  if (!confirm('Load the System D crossover into the MiniDSP 2x4 HD?\n\nTurn the amplifier down first. This overwrites the crossover, PEQ, FIR, compressor and routing on Outputs 1 and 2 and ends at Out 1 −5.8 dB / Out 2 0 dB.')) return;
+  cancelAuto(); api('/api/stop', {});
+  DSP_BUSY = true; renderMiniDsp();
+  try {
+    const r = await api('/api/dsp/filters', {});
+    toast(r.filters?.simulated ? 'Filters load simulated (test mode): nothing sent.' : 'System D filters loaded. Check with a quick listen at low volume.', true);
+  } catch (e) {}
+  finally { DSP_BUSY = false; renderMiniDsp(); }
+};
+$('dspDesign').onclick = async () => {
+  if (!S.minidsp_auto) { toast('Turn on "Apply test gains automatically" first.'); return; }
+  if (await applyDsp(DESIGN_GAINS)) toast('MiniDSP set to the design: Out 1 −5.8 dB, Out 2 0 dB.', true);
+};
+
+// ---------------- keyboard ----------------
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'select' || tag === 'textarea') { if (e.key === 'Escape') e.target.blur(); return; }
+  const k = e.key.toLowerCase();
+  if (k === ' ' || k === 'escape') { e.preventDefault(); $('pop').classList.remove('on'); cancelAuto(); api('/api/stop', {}); }
+  else if ('1234'.includes(k) && k.length === 1) { e.preventDefault(); playTracks([+k - 1]); }
+  else if (k === 'b') playTracks([1, 2], 'Part B sample');
+  else if (k === 'c') playTracks([3, 1], 'Part C sample');
+  else if (view === 'steps' && k === 'p') playStep();
+  else if (view === 'steps' && k === 'n') $('sNext').click();
+});
+
+// ---------------- start ----------------
+(async () => {
+  renderChecks();
+  try { await loadLibrary(); await loadSettings(); } catch (e) { toast('Could not load settings: ' + e.message); }
+  show(view);
+  pollPlayers();
+  poll();
+  pollSolo();
+})();
+</script>
+</body>
+</html>

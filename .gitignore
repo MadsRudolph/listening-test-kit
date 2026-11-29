@@ -1,0 +1,18 @@
+# per machine / secrets
+control-panel/panel_settings.json
+control-panel/loudness_cache.json
+control-panel/*.tmp
+web/.admin-key
+web/.dev.vars
+web/.wrangler/
+node_modules/
+__pycache__/
+*.pyc
+# music never goes in the repo
+*.flac
+*.mp3
+excerpts/
+# LaTeX build files
+*.aux
+*.log
+*.out
