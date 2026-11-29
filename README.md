@@ -11,6 +11,26 @@ It works with any loudspeaker, amplifier or DSP: the operator makes the changes 
 Built for DTU course 34870 Electroacoustics, where it ran a real test in the IEC listening room in November 2026
 (see [History](#history)).
 
+## How it works, in three short animations
+
+**One blind round.** The operator's panel knows which hidden condition is playing and sets it (here a MiniDSP does it
+over USB; without one, the operator sets it by hand). The listener's phone only ever says "Sample 1, 2, 3".
+
+![Animation: the operator panel shows Sample 1 = H, the MiniDSP output changes, the speaker plays, the phone shows only Sample 1 and a rating](docs/animations/blind-round.gif)
+
+**Hidden orders.** Each session gets its own order, balanced so every condition is heard in every position equally
+often. The kit makes the rows, or a group types its own.
+
+![Animation: six sessions' orders of L, D and H, each condition twice in every position; session 7 starts again at row 1](docs/animations/hidden-orders.gif)
+
+**From answers to a result.** Every listener is compared with themselves (the paired difference), then the mean and its
+95 % interval tell whether the group heard a difference. Made-up numbers.
+
+![Animation: six listeners' ratings for D and H, their differences on a number line, and the mean with a 95 % interval above zero](docs/animations/answers-to-result.gif)
+
+MP4 versions for slides are next to the GIFs in [`docs/animations/`](docs/animations/), made with
+[manim](https://www.manim.community) (`python docs/animations/render.py`).
+
 ## Guides
 
 - **[Teacher guide](docs/teacher-guide.md)**: what the kit is, what a course needs (free), privacy, setting it up in 10 minutes.
@@ -181,7 +201,7 @@ records how.
 - [mpv](https://mpv.io) plays the tracks; [FFmpeg](https://ffmpeg.org) measures loudness and cuts excerpts.
 - The phone form and server run on [Cloudflare Workers](https://workers.cloudflare.com);
   [matplotlib](https://matplotlib.org) draws the analysis figures; [Playwright](https://playwright.dev) runs the browser
-  tests.
+  tests; [manim](https://www.manim.community) made the animations.
 
 ## Licence
 
