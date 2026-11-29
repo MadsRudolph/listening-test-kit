@@ -132,5 +132,21 @@ that changed between test days (a condition's `history`) is never pooled: System
 *A figure from `kit analyze` for the crossover demo, with made-up answers: each listener's ratings against the
 real setting value, and the mean.*
 
+## Run it for your own course (phase 6)
+
+```
+python3 -m kit setup-pc [--minidsp]                       # the lab PC: what is missing and how to install it
+npx wrangler login                                        # once, with the course's Cloudflare account (free tier)
+python3 -m kit deploy tests/our-test.json --name our-test-2027 [--domain listening.example.org]
+python3 control-panel/control_panel.py --test-file tests/our-test.json --admin-key deployments/our-test-2027.admin-key
+python3 -m kit results our-test-2027 -o results.csv       # after the sessions
+python3 -m kit analyze tests/our-test.json results.csv -o analysis/
+```
+
+`kit deploy` builds the phone form and server from the test file into `build/<name>/` (the repo is not changed),
+finds or creates the answers store, deploys, and sets a new random admin key, kept in `deployments/<name>.admin-key`
+(git-ignored; it opens the results page). Running it again updates the same deployment. `--dry-run` builds and checks
+everything without uploading. (`web/wrangler.jsonc` is the original System D deployment; `kit deploy` writes its own.)
+
 Not in this repository: music (bring your own files), listeners' answers, and the spoken cue recordings
 (`control-panel/cues/*.wav`; the panel runs without them).

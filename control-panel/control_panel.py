@@ -2084,6 +2084,7 @@ def main():
                     help='silent test mode: mpv plays to a null output')
     ap.add_argument('--no-browser', action='store_true', help='do not open the browser')
     ap.add_argument('--test-file', default=str(DEFAULT_TEST), help='the test definition (default: the System D example)')
+    ap.add_argument('--admin-key', help='the deployment\'s admin key file (kit deploy prints it; default ../web/.admin-key)')
     ap.add_argument('--settings', default=str(HERE / 'panel_settings.json'))
     ap.add_argument('--cache', default=str(HERE / 'loudness_cache.json'))
     a = ap.parse_args()
@@ -2092,6 +2093,8 @@ def main():
     except (kit.DefinitionError, OSError) as e:
         sys.exit(f'{a.test_file}: cannot use this test definition:\n{e}')
     log(f'test: {PLAN["test"]["title"]} ({TEST_FILE})')
+    if a.admin_key:
+        SoloLink.KEY_FILE = Path(a.admin_key).resolve()
     url = f'http://127.0.0.1:{a.port}/'
     try:
         srv = ThreadingHTTPServer(('127.0.0.1', a.port), None)

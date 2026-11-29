@@ -40,7 +40,30 @@ def main(argv=None):
     sp.add_argument('file'); sp.add_argument('csv')
     sp.add_argument('-o', '--out', default='analysis', help='output folder (default: ./analysis)')
     sp.add_argument('--date', help='only the answers of this day (YYYY-MM-DD)')
+    sp = sub.add_parser('deploy', help="put the test online on the course's Cloudflare account (needs Node, wrangler login)")
+    sp.add_argument('file'); sp.add_argument('--name', required=True, help='the deployment name, e.g. system-d-2027')
+    sp.add_argument('--domain', help='a custom domain on that account (default: a workers.dev address)')
+    sp.add_argument('--dry-run', action='store_true', help='build and check everything, upload nothing')
+    sp = sub.add_parser('results', help="download a deployment's results CSV")
+    sp.add_argument('name'); sp.add_argument('-o', '--out', default='results.csv')
+    sp = sub.add_parser('setup-pc', help='check the lab PC for what the control panel needs')
+    sp.add_argument('--minidsp', action='store_true', help='also the MiniDSP tool (optional automation)')
     a = ap.parse_args(argv)
+    if a.cmd in ('deploy', 'results'):
+        from .deploy import DeployError, deploy, results
+        try:
+            if a.cmd == 'deploy':
+                deploy(a.file, a.name, a.domain, a.dry_run)
+            else:
+                results(a.name, a.out)
+                print(f'wrote {a.out}')
+        except DeployError as e:
+            print(f'kit {a.cmd}: {e}', file=sys.stderr)
+            return 1
+        return 0
+    if a.cmd == 'setup-pc':
+        from .setup_pc import check
+        return 1 if check(a.minidsp) else 0
     try:
         plan = build(load(a.file), Path(a.file).resolve().parent)
     except DefinitionError as e:

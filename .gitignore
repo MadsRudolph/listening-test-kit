@@ -1,4 +1,6 @@
 # per machine / secrets
+deployments/
+build/
 control-panel/panel_settings.json
 control-panel/loudness_cache.json
 control-panel/*.tmp
