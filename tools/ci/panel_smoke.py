@@ -43,6 +43,9 @@ def wait(what, check, seconds=30):
 
 
 def main():
+    sys.path.insert(0, str(ROOT))
+    from kit.setup_pc import find_tools_on_windows
+    print('added to PATH:', find_tools_on_windows() or 'nothing needed')
     for tool in ('mpv', 'ffmpeg', 'ffprobe'):
         if not shutil.which(tool):
             raise SystemExit(f'FAILED: {tool} is not installed')

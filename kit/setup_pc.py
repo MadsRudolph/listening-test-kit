@@ -32,10 +32,40 @@ TOOLS = {
     'busctl':  ('controls Spotify and other players (Linux)', {'pacman': 'systemd', 'apt': 'systemd', 'dnf': 'systemd'}),
 }
 LINUX_ONLY = {'pactl', 'busctl'}
-OPTIONAL = {'busctl'}
+OPTIONAL = {'pactl', 'busctl'}                       # the panel works without them (no system-volume readout, no Spotify)
 INSTALL = {'pacman': 'sudo pacman -S --needed {}', 'apt': 'sudo apt install {}', 'dnf': 'sudo dnf install {}',
            'brew': 'brew install {}', 'choco': 'choco install -y {}   (in an administrator PowerShell)'}
 HOW_TO_GET = {'brew': 'Homebrew: https://brew.sh', 'choco': 'Chocolatey: https://chocolatey.org/install'}
+
+
+def _windows_install_dirs():
+    """Where Chocolatey, Scoop, winget and the installers put mpv and ffmpeg on Windows."""
+    env = os.environ.get
+    pats = [(env('ChocolateyInstall') or r'C:\ProgramData\chocolatey', ['bin', r'lib\*\tools', r'lib\*\tools\*', r'lib\*\tools\*\bin']),
+            (env('USERPROFILE', ''), [r'scoop\shims']),
+            (env('LOCALAPPDATA', ''), [r'Microsoft\WinGet\Links', r'Microsoft\WinGet\Packages\*\*\bin', r'Programs\mpv*', r'Programs\mpv*\*']),
+            (env('ProgramFiles', r'C:\Program Files'), ['mpv*', r'mpv*\*', r'ffmpeg*\bin', 'MPV Player'])]
+    for base, globs in pats:
+        if base:
+            for g in globs:
+                yield from Path(base).glob(g)
+
+
+def find_tools_on_windows(names=('mpv', 'ffmpeg', 'ffprobe')):
+    """A tool installed in this session is not on the PATH of a terminal opened before: find it in the usual install
+    folders and add its folder to this process's PATH (the panel's child processes inherit it). Windows only."""
+    if not IS_WIN:
+        return []
+    added = []
+    for name in names:
+        if shutil.which(name):
+            continue
+        for d in _windows_install_dirs():
+            if (d / f'{name}.exe').is_file():
+                os.environ['PATH'] = str(d) + os.pathsep + os.environ.get('PATH', '')
+                added.append(str(d))
+                break
+    return added
 
 
 def package_manager(which=None):
@@ -98,6 +128,8 @@ def install_minidsp(log=print, opener=urllib.request.urlopen):
 
 def check(minidsp=False, which=None, log=print):
     """Returns the list of missing required tools (empty = ready)."""
+    if which is None:
+        find_tools_on_windows()
     which = which or shutil.which
     ok = sys.version_info >= (3, 9)
     py = 'py' if IS_WIN else 'python3'

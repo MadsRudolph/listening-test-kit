@@ -39,7 +39,8 @@ class TestServer(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which('node'), 'node not installed')
     def test_worker(self):
-        r = subprocess.run(['node', '--test', 'tests/worker/'], cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace',
+        files = sorted(str(f.relative_to(ROOT)) for f in (ROOT / 'tests/worker').glob('*.test.mjs'))   # Node 22: files, not a folder
+        r = subprocess.run(['node', '--test', *files], cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace',
                            timeout=300, env=dict(os.environ, PYTHON=sys.executable))
         self.assertEqual(r.returncode, 0, r.stdout[-4000:] + r.stderr[-2000:])
 
@@ -52,7 +53,8 @@ class TestServer(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node') and (ROOT / 'node_modules/playwright-core').exists(),
                          'browser tests need `npm install` (playwright-core) and Chromium')
     def test_browser(self):
-        r = subprocess.run(['node', '--test', 'tests/browser/'], cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace',
+        files = sorted(str(f.relative_to(ROOT)) for f in (ROOT / 'tests/browser').glob('*.test.mjs'))
+        r = subprocess.run(['node', '--test', *files], cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace',
                            timeout=600, env=dict(os.environ, PYTHON=sys.executable))
         self.assertEqual(r.returncode, 0, r.stdout[-4000:] + r.stderr[-2000:])
 

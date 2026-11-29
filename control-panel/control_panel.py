@@ -1935,7 +1935,7 @@ class Panel:
             return {}
 
     def _output(self):
-        if not IS_LINUX:          # no pactl: the panel knows only the device it plays to itself (Output view)
+        if not IS_LINUX or not shutil.which('pactl'):          # no pactl: the panel knows only the device it plays to itself (Output view)
             return dict(default_name='', default_desc='System default output', default_volume='?', default_mute=False,
                         unknown=True)
         default = (run(['pactl', 'get-default-sink']) or '').strip()
@@ -2179,6 +2179,11 @@ def main():
             stream.reconfigure(errors='replace')
         except (AttributeError, ValueError):
             pass
+    try:                                                  # Windows: mpv/ffmpeg installed after this terminal opened
+        from kit.setup_pc import find_tools_on_windows
+        find_tools_on_windows()
+    except ImportError:
+        pass
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--port', type=int, default=8771)
     ap.add_argument('--test', '--null-audio', dest='null_audio', action='store_true',
