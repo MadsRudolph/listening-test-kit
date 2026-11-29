@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>listening-test-kit · one-page handout</title>
+<style>
+@page { size: A4; margin: 10mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 10pt/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #14202E; }
+main { max-width: 186mm; margin: 0 auto; }
+header { background: #14202E; color: #F5F3EE; padding: 6mm 7mm; border-radius: 3mm; display: flex; gap: 8mm; align-items: center; }
+header h1 { font-size: 20pt; line-height: 1.1; margin: 0 0 2mm; }
+header p { margin: 0; color: #B9C7C9; font-size: 10.5pt; }
+header .eyebrow { color: #2BB3A3; font-size: 8pt; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 2mm; }
+.qr { flex: 0 0 30mm; background: #F5F3EE; border-radius: 2mm; padding: 2mm; text-align: center; color: #14202E; font-size: 7pt; }
+.qr img { width: 26mm; height: 26mm; display: block; margin: 0 auto 1mm; }
+h2 { font-size: 11.5pt; margin: 4mm 0 1.5mm; color: #17766B; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; }
+.step { background: #F5F3EE; border-radius: 2mm; padding: 3mm; }
+.step b { display: block; font-size: 10.5pt; margin-bottom: 1mm; }
+.step span { color: #2BB3A3; font-weight: 700; font-size: 14pt; display: block; }
+.shots { display: flex; gap: 3mm; justify-content: center; align-items: flex-start; margin-top: 3mm; }
+.shots img { height: 40mm; width: auto; border-radius: 1.5mm; border: 1px solid #ccc; }
+ul { margin: 0; padding-left: 4.5mm; } li { margin: 0.8mm 0; }
+table { border-collapse: collapse; width: 100%; font-size: 9.5pt; }
+td { padding: 1.2mm 1.5mm; border-top: 1px solid #ddd; vertical-align: top; } td:first-child { font-weight: 600; width: 30mm; }
+.note { color: #4A5563; font-size: 8.5pt; }
+footer { margin-top: 4mm; border-top: 1px solid #ddd; padding-top: 2mm; color: #4A5563; font-size: 8.5pt; display: flex; justify-content: space-between; }
+@media screen { body { background: #ddd; } main { background: #fff; padding: 12mm; margin: 6mm auto; box-shadow: 0 1px 6px #0003; } }
+</style>
+</head>
+<body><main>
+<header>
+  <div style="flex:1">
+    <div class="eyebrow">Open source · MIT · free to run</div>
+    <h1>listening-test-kit</h1>
+    <p>A blind loudspeaker listening test for every group: phones for the listeners, a step-by-step panel for the operator,
+    hidden balanced orders, decoded results and an analysis with confidence intervals. All from one file.</p>
+  </div>
+  <div class="qr"><img src="repo-qr.svg" alt="QR code to the repository">github.com/MadsRudolph/<br>listening-test-kit</div>
+</header>
+
+<h2>How a group uses it</h2>
+<div class="steps">
+  <div class="step"><span>1</span><b>Describe</b>The test in <code>test.json</code>: settings and their design values, the versions to compare, tracks, questions. The checker names every mistake in plain words.</div>
+  <div class="step"><span>2</span><b>Rehearse</b>A silent run of the operator panel; print the paper questionnaire and the operator sheet.</div>
+  <div class="step"><span>3</span><b>Test</b>Listeners answer on their phones. The operator follows SET / PLAY / AFTER. A MiniDSP 2x4 HD can change levels by itself.</div>
+  <div class="step"><span>4</span><b>Analyse</b>One command: figures, means, and each listener’s difference to the design with a 95 % interval.</div>
+</div>
+
+<div class="shots">
+  <img src="screenshots/phone-part-b.png" alt="Phone form">
+  <img src="screenshots/panel-steps.png" alt="Operator panel">
+  <img src="screenshots/phone-solo-sample.png" alt="Solo round on the phone">
+</div>
+<p class="note">Phone form · operator panel · a solo round driven from the phone (screenshots from a rehearsal with made-up data).</p>
+
+<div class="grid">
+<div>
+<h2>Why it helps teaching</h2>
+<ul>
+  <li>Groups must <b>write down their design</b> as settings and values: the reference every comparison starts from.</li>
+  <li>They state <b>what they compare and why</b>, and see <b>blinding</b> and <b>order balancing</b> at work.</li>
+  <li>A condition played twice checks whether listeners rate <b>consistently</b>.</li>
+  <li>Results come as <b>effects with uncertainty</b>; fixed questions keep years comparable.</li>
+</ul>
+<h2>Proven</h2>
+<ul>
+  <li>Ran Group 10’s System D test in DTU’s IEC listening room, 18, 26 and 27 November 2026, including a solo round where the phone drove a MiniDSP over USB.</li>
+  <li>Checked against the original test code: all recorded hidden conditions decode identically; 80+ automated tests.</li>
+</ul>
+</div>
+<div>
+<h2>What a course needs</h2>
+<table>
+  <tr><td>Hosting</td><td>A free Cloudflare account; one “Deploy to Cloudflare” button, about 10 minutes.</td></tr>
+  <tr><td>Code</td><td>A free GitHub account holds the course’s copy; groups edit their test file there.</td></tr>
+  <tr><td>Lab PC</td><td>Any Linux PC by the room with Python 3, mpv and ffmpeg.</td></tr>
+  <tr><td>Optional</td><td>A MiniDSP 2x4 HD on USB for automatic level changes and solo rounds.</td></tr>
+  <tr><td>Privacy</td><td>Anonymous answers (session and seat), stored only in the course’s account, readable only with its key.</td></tr>
+</table>
+</div>
+</div>
+
+<footer><span>Guides for teachers, groups and operators: <code>docs/</code> in the repository</span><span>Mads Rudolph · Group 10, 34870 Electroacoustics, DTU</span></footer>
+</main></body>
+</html>

@@ -17,6 +17,7 @@ Built for DTU course 34870 Electroacoustics, where it ran a real test in the IEC
 - **[Group guide](docs/group-guide.md)**: describe your test in `test.json`: every field with examples, check and rehearse it.
 - **[Operator guide](docs/operator-guide.md)**: the test day, solo rounds, results and troubleshooting.
 - **[Control panel reference](control-panel/README.md)**: options, views, the MiniDSP automation in detail.
+- **[One-page handout](docs/handout.html)** (print to A4) and the **[demo script](docs/demo-script.md)** for showing it.
 
 ## What it looks like
 
