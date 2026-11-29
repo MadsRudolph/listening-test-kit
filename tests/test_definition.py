@@ -83,6 +83,9 @@ class TestCheck(unittest.TestCase):
     def test_solo_needs_usb(self):
         self.assertProblem(lambda d: P(d, 'C').update(solo=True), 'part C', 'change by hand needs someone outside')
 
+    def test_solo_listener_must_be_able_to_finish(self):
+        self.assertProblem(lambda d: P(d, 'C').update(optional=False), 'part C', 'must be "optional": true')
+
     def test_design_must_cover_every_setting(self):
         self.assertProblem(lambda d: d['design'].pop('vent'), '"design" has no value for "vent"')
 

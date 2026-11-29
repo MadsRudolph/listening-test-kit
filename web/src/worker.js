@@ -36,10 +36,34 @@ const OUT_SETTING = { out1: Object.keys(MINIDSP).find(k => MINIDSP[k] === 0), ou
 const TUNE = !!(OUT_SETTING.out1 && OUT_SETTING.out2);
 const GAIN_RANGE = TUNE ? { out1: PLAN.settings[OUT_SETTING.out1].range, out2: PLAN.settings[OUT_SETTING.out2].range } : null;
 
+// What the phone form and the tune page may know: the questions and the shape of each part, never the orders,
+// the conditions or the settings behind them (listeners must not learn what a blind part varies).
+export const PUBLIC_PLAN = {
+  test: { title: PLAN.test.title },
+  sessions: { seats: PLAN.sessions.seats.map(({ id, label }) => ({ id, label })), solo: !!(PLAN.sessions.solo && SOLO_BLIND.length) },
+  tracks: PLAN.tracks.map(({ id, name, about, length }) => ({ id, name, about, length })),
+  gap: PLAN.sessions.gap_seconds || 0,
+  rating_seconds: PLAN.sessions.rating_seconds || 0,
+  questions: PLAN.questions,
+  listener_questions: PLAN.listener_questions,
+  closing_questions: PLAN.closing_questions,
+  parts: PARTS.filter(p => p.questions.length).map(p => ({
+    id: p.id, kind: p.kind, intro: p.intro, questions: p.questions, optional: p.optional, solo: p.solo, run_key: p.run_key,
+    ...(p.kind === 'rate' ? { items: p.items.map(({ id, track }) => ({ id, track })), note_key: p.note_key }
+      : { samples: p.sample_ids.length, sample_ids: p.sample_ids, play: p.play, comment: p.comment, final: p.final,
+          final_key: p.final_key, final_values: p.final_values }),
+  })),
+  tune: TUNE ? Object.fromEntries(['out1', 'out2'].map(o => {
+    const k = OUT_SETTING[o], st = PLAN.settings[k];
+    return [o, { label: st.label, hint: st.hint || '', range: st.range, design: PLAN.design[k] }];
+  })) : null,
+};
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname === '/api/submit' && req.method === 'POST') return submit(req, env);
+    if (url.pathname === '/api/plan') return json(PUBLIC_PLAN);
     if (url.pathname.startsWith('/api/solo/')) return solo(req, env, url);
     if (url.pathname === '/results' || url.pathname === '/results.csv') {
       if (!env.ADMIN_KEY || url.searchParams.get('key') !== env.ADMIN_KEY) return new Response('Not found', { status: 404 });

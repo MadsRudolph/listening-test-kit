@@ -77,7 +77,8 @@ change is made by hand unless the optional `"automation"` section hands some set
 ```
 python3 -m kit check examples/system-d/test.json              # plain-language list of anything wrong, or a summary
 python3 -m kit build examples/system-d/test.json -o plan.json  # the expanded plan the kit runs from
-python3 -m unittest discover -s tests -t .                    # 50 tests (incl. the server's, needs Node 20+)
+python3 -m unittest discover -s tests -t .                    # 52 tests; the server's need Node 20+,
+                                                               # the browser tests `npm install` + Chromium
 ```
 
 Leave out a part's `"orders"` and the kit makes balanced ones (a Williams design, or rotations when a condition
@@ -93,8 +94,15 @@ cd web && npx wrangler deploy
 `tests/worker/` runs the Worker in Node with in-memory storage. Built from the System D file it must give a
 byte-identical results CSV to the frozen original server (`tests/legacy/worker_v0.js`), and accept and refuse the same
 submissions. A second, made-up test ([examples/crossover-demo](examples/crossover-demo/test.json): two seats, no
-automation, orders made by the kit) runs on the same code. The phone form and the panel still have the System D
-test written in (phases 3–4).
+automation, orders made by the kit) runs on the same code.
+
+**The phone form and the tune page read it too (phase 3).** The server hands the pages a public plan
+(`GET /api/plan`) with the questions and the shape of each part, but never the orders, the conditions or the
+settings behind them: listeners only ever see "Part B · Sample 2". `web/public/steps.js` turns it into the pages.
+`tests/browser/` fills in the frozen System D form and the new one with the same choices, in a group session and in
+solo rounds (with a stand-in for the panel): the stored answers are identical and every page reads the same, except
+the start page, which now works out the length from the tracks. The control panel still has the System D test
+written in (phase 4).
 
 Not in this repository: music (bring your own files), listeners' answers, and the spoken cue recordings
 (`control-panel/cues/*.wav`; the panel runs without them).

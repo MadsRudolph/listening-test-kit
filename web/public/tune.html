@@ -63,16 +63,25 @@
 <header class="top"><div class="row"><span class="title">Tune by ear</span><a id="formLink" href="/">Back to the form</a></div></header>
 <main id="app" aria-live="polite"></main>
 
-<script>
-(() => {
+<script type="module">
+
   'use strict';
   // The listener sets the MiniDSP output gains by hand from the phone while music plays (solo rounds only).
   // Phone -> /api/solo/cmd {action: gain|pick|play|stop} -> Durable Object -> control panel on the PC (minidsp over USB).
   // The panel reports the gain back as panel.gain only for hand-set or design values, never after a blind Part B sample.
-  const DESIGN = { out1: -5.8, out2: 0 };
-  const RANGE = { out1: [-18, 0], out2: [-6, 0] };
-  const NAMES = { out1: ['Out 1 · woofer', 'Bass level'], out2: ['Out 2 · mid + tweeter', 'Mid and treble level'] };
-  const TRACKS = [['T1', 'Track 1', 'Alison Krauss'], ['T2', 'Track 2', 'Sade'], ['T3', 'Track 3', 'The Prodigy'], ['T4', 'Track 4', 'Pink Floyd']];
+  // The two levels, their ranges, the design and the tracks come from the test's public plan.
+  const app0 = document.getElementById('app');
+  let PLAN = null;
+  try { const r = await fetch('/api/plan'); if (r.ok) PLAN = await r.json(); } catch (e) {}
+  if (!PLAN || !PLAN.tune) {
+    app0.innerHTML = `<h1>Tune by ear</h1><p class="sub">${PLAN ? 'This test has no levels the kit can set by itself, so there is nothing to tune from the phone.' : 'Could not load the test. Check the connection and reload the page.'}</p>`;
+    throw new Error('no tune');
+  }
+  const T = PLAN.tune;
+  const DESIGN = { out1: T.out1.design, out2: T.out2.design };
+  const RANGE = { out1: T.out1.range, out2: T.out2.range };
+  const NAMES = { out1: [T.out1.label, T.out1.hint], out2: [T.out2.label, T.out2.hint] };
+  const TRACKS = PLAN.tracks.map((t, i) => [`T${i + 1}`, t.name, t.about || '']);
   const app = document.getElementById('app');
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const r1 = v => Math.round(v * 10) / 10;
@@ -127,11 +136,11 @@
     const [lo, hi] = RANGE[k], v = want[k], g = panel().gain, conf = confirmed();
     const cls = conf ? 'ok' : 'wait';
     const txt = conf ? '✓ set on the MiniDSP' : g ? `sending … (now ${fmt(g[k])} dB)` : 'sending …';
-    return `<div class="card out"><div class="head"><div><p class="q">${NAMES[k][0]}</p><p class="hint">${NAMES[k][1]}${v === DESIGN[k] ? ' · design' : ''}</p></div>
+    return `<div class="card out"><div class="head"><div><p class="q">${esc(NAMES[k][0])}</p><p class="hint">${esc(NAMES[k][1])}${v === DESIGN[k] ? ' · design' : ''}</p></div>
         <div class="val">${fmt(v)} <small>dB</small></div></div>
       <div class="conf ${cls}" data-conf="${k}">${esc(txt)}</div>
       <div class="steps">${[-1, -0.5, 0.5, 1].map(d => `<button type="button" data-step="${k}" data-d="${d}" ${v + d < lo - 1e-9 || v + d > hi + 1e-9 ? 'disabled' : ''}>${d > 0 ? '+' : '−'}${Math.abs(d)}</button>`).join('')}</div>
-      <input type="range" data-range="${k}" min="${lo}" max="${hi}" step="0.1" value="${v}" aria-label="${NAMES[k][0]} in dB">
+      <input type="range" data-range="${k}" min="${lo}" max="${hi}" step="0.1" value="${v}" aria-label="${esc(NAMES[k][0])} in dB">
       <div class="ends"><span>${fmt(lo)} dB</span><span>${fmt(hi)} dB</span></div></div>`;
   }
 
@@ -227,7 +236,6 @@
   app.addEventListener('change', e => { if (e.target.dataset.range) { app.dataset.h = ''; e.target.blur(); draw(); } });
 
   if (/^\d{4}$/.test(code)) start(); else drawCode();
-})();
 </script>
 </body>
 </html>

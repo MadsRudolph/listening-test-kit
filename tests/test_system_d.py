@@ -23,7 +23,7 @@ from kit import questions as Q
 ROOT = Path(__file__).resolve().parent.parent
 # The server's own copy of the test is gone since phase 2; the frozen System D server is the yardstick.
 WORKER = (ROOT / 'tests/legacy/worker_v0.js').read_text(encoding='utf-8')
-FORM = (ROOT / 'web/public/index.html').read_text(encoding='utf-8')
+FORM = (ROOT / 'tests/legacy/index_v0.html').read_text(encoding='utf-8')            # the frozen System D form
 PANEL_HTML = (ROOT / 'control-panel/panel.html').read_text(encoding='utf-8')
 PANEL_PY = (ROOT / 'control-panel/control_panel.py').read_text(encoding='utf-8')
 PLAN = kit.build(kit.load(ROOT / 'examples/system-d/test.json'))

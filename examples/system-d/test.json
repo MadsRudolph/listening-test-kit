@@ -14,11 +14,12 @@
   },
 
   // Everything a condition can change. By default the operator sets these by hand: the panel says what to set
-  // and waits for "Set done". Numbers need a "unit"; "range" keeps them within safe limits.
+  // and waits for "Set done". Numbers need a "unit"; "range" keeps them within safe limits; "hint" says where
+  // the setting is. Listeners never see these: the form only says "Part B · Sample 2".
   "settings": {
-    "woofer": { "label": "Woofer level (MiniDSP Out 1 gain)", "unit": "dB", "range": [-18, 0] },
-    "midtw":  { "label": "Mid + tweeter level (MiniDSP Out 2 gain)", "unit": "dB", "range": [-6, 0] },
-    "Rp":     { "label": "Rp (tweeter series resistor)" },
+    "woofer": { "label": "Woofer level", "hint": "MiniDSP Out 1 gain", "unit": "dB", "range": [-18, 0] },
+    "midtw":  { "label": "Mid + tweeter level", "hint": "MiniDSP Out 2 gain", "unit": "dB", "range": [-6, 0] },
+    "Rp":     { "label": "Rp", "hint": "tweeter series resistor, on the crossover board" },
     "vent":   { "label": "Vent" }
   },
   // The loudspeaker as designed. Every condition below is the design plus its own changes.
@@ -68,7 +69,8 @@
       "solo": "optional" },
 
     { "id": "B", "kind": "blind", "title": "Part B · woofer level",
-      "intro": "You will hear four samples. Each one is track 2, then track 3. Judge each one on its own.",
+      // "title" is for the operator and the results only. A blind part's "intro" gives it an opening page.
+      "intro": "The samples may sound different or the same. Judge each one on its own, then pick your favourite at the end.",
       "play": ["track2", "track3"],
       "questions": ["bass_amount", "overall"],
       "comment": true,
@@ -84,7 +86,6 @@
       "final": "best" },
 
     { "id": "C", "kind": "blind", "title": "Part C · tweeter level",
-      "intro": "Two samples, X and Y. Each one is track 4, then track 2.",
       "play": ["track4", "track2"],
       "questions": ["treble_amount", "treble_smooth", "overall"],
       "sample_ids": ["X", "Y"],

@@ -1,0 +1,14 @@
+{
+  "name": "listening-test-kit",
+  "private": true,
+  "type": "module",
+  "description": "Dev tools only: browser tests and screenshots (npm install once). The kit itself needs no npm packages.",
+  "scripts": {
+    "test": "python3 -m unittest discover -s tests -t .",
+    "test:server": "node --test tests/worker/",
+    "test:browser": "node --test tests/browser/"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.57.0"
+  }
+}

@@ -10,7 +10,8 @@ export default {
  },
  "settings": {
   "woofer": {
-   "label": "Woofer level (MiniDSP Out 1 gain)",
+   "label": "Woofer level",
+   "hint": "MiniDSP Out 1 gain",
    "unit": "dB",
    "range": [
     -18,
@@ -18,7 +19,8 @@ export default {
    ]
   },
   "midtw": {
-   "label": "Mid + tweeter level (MiniDSP Out 2 gain)",
+   "label": "Mid + tweeter level",
+   "hint": "MiniDSP Out 2 gain",
    "unit": "dB",
    "range": [
     -6,
@@ -26,7 +28,8 @@ export default {
    ]
   },
   "Rp": {
-   "label": "Rp (tweeter series resistor)"
+   "label": "Rp",
+   "hint": "tweeter series resistor, on the crossover board"
   },
   "vent": {
    "label": "Vent"
@@ -485,7 +488,7 @@ export default {
    "id": "B",
    "kind": "blind",
    "title": "Part B · woofer level",
-   "intro": "You will hear four samples. Each one is track 2, then track 3. Judge each one on its own.",
+   "intro": "The samples may sound different or the same. Judge each one on its own, then pick your favourite at the end.",
    "enabled": true,
    "optional": false,
    "solo": true,
@@ -671,7 +674,6 @@ export default {
    "id": "C",
    "kind": "blind",
    "title": "Part C · tweeter level",
-   "intro": "Two samples, X and Y. Each one is track 4, then track 2.",
    "enabled": true,
    "optional": true,
    "solo": false,

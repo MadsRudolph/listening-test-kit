@@ -275,6 +275,18 @@ def check(d):
             c.err(f'{where}: "solo" must be true, false or "optional"')
     if len(set(pids)) != len(pids):
         c.err('two parts have the same id')
+    # A solo listener must be able to finish the form: a rated blind part that cannot run solo must be optional.
+    rated_blind = [p for p in parts if isinstance(p, dict) and p.get('enabled', True) and p.get('kind') == 'blind' and p.get('questions')]
+
+    def runs_solo(p):
+        if p.get('solo') is not None:
+            return p.get('solo') is True
+        return all(k in automated for cd in (p.get('conditions') or {}).values() if isinstance(cd, dict) for k in (cd.get('set') or {}))
+    if s.get('solo') and any(runs_solo(p) for p in rated_blind):
+        for p in rated_blind:
+            if not runs_solo(p) and not p.get('optional'):
+                c.err(f'part {p.get("id")}: solo rounds skip it (it needs a change by hand), so it must be "optional": true; '
+                      'or set "solo": false under "sessions"')
     if not parts:
         c.err('"parts" needs at least one part')
     return c.p
