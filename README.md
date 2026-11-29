@@ -10,6 +10,13 @@ It works with any loudspeaker and any amplifier or DSP: the operator changes the
 > IEC listening room on 18, 26 and 27 November 2026. Turning it into a kit that any group can configure with
 > one file is the plan in [PRODUCT_PLAN.md](PRODUCT_PLAN.md).
 
+## Guides
+
+- **[Teacher guide](docs/teacher-guide.md)**: what the kit is, what a course needs (free), privacy, setting it up in 10 minutes.
+- **[Group guide](docs/group-guide.md)**: describe your test in `test.json`, every field with examples, check and rehearse it.
+- **[Operator guide](docs/operator-guide.md)**: the test day, solo rounds, results and troubleshooting.
+- Print the paper backup and the operator sheet: `python3 -m kit sheets test.json -o sheets/` (HTML, print to A4).
+
 ## What it looks like
 
 The listeners answer on their phones. The operator outside the room follows the control panel step by step.

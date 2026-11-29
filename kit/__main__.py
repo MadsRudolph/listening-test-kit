@@ -40,6 +40,8 @@ def main(argv=None):
     sp.add_argument('file'); sp.add_argument('csv')
     sp.add_argument('-o', '--out', default='analysis', help='output folder (default: ./analysis)')
     sp.add_argument('--date', help='only the answers of this day (YYYY-MM-DD)')
+    sp = sub.add_parser('sheets', help='printable questionnaire and operator sheet (HTML, print to A4)')
+    sp.add_argument('file'); sp.add_argument('-o', '--out', default='sheets', help='output folder (default: ./sheets)')
     sp = sub.add_parser('deploy', help="put the test online on the course's Cloudflare account (needs Node, wrangler login)")
     sp.add_argument('file'); sp.add_argument('--name', required=True, help='the deployment name, e.g. system-d-2027')
     sp.add_argument('--domain', help='a custom domain on that account (default: a workers.dev address)')
@@ -80,6 +82,11 @@ def main(argv=None):
         lines, files = analyze(plan, a.csv, a.out, a.date)
         print('\n'.join(lines))
         print(f'\nwrote {a.out}/numbers.txt, {", ".join(files)} and report.html')
+        return 0
+    if a.cmd == 'sheets':
+        from .sheets import write_sheets
+        for f in write_sheets(plan, a.out):
+            print(f'wrote {f}')
         return 0
     if a.cmd == 'check':
         print(summary(plan))

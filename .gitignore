@@ -1,5 +1,7 @@
 # per machine / secrets
 deployments/
+sheets/
+analysis/
 build/
 control-panel/panel_settings.json
 control-panel/loudness_cache.json
