@@ -6,6 +6,8 @@ control-panel/loudness_cache.json
 control-panel/*.tmp
 web/.admin-key
 web/.dev.vars
+.dev.vars
+.wrangler/
 web/.wrangler/
 node_modules/
 __pycache__/

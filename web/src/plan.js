@@ -48,8 +48,8 @@ export default {
     "midtw": 1
    },
    "filters": {
-    "0": "dsp/MiniDSP_woofer_out1.txt",
-    "1": "dsp/MiniDSP_midtw_out2.txt"
+    "0": "examples/system-d/dsp/MiniDSP_woofer_out1.txt",
+    "1": "examples/system-d/dsp/MiniDSP_midtw_out2.txt"
    },
    "filter_biquads": 2
   }

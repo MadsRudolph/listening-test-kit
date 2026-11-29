@@ -1,0 +1,3 @@
+# The admin key: it opens the results page (/results?key=...) and lets the control panel start solo rounds.
+# Use a long random text and keep it private, e.g. the output of: python3 -c "import secrets; print(secrets.token_urlsafe(24))"
+ADMIN_KEY=

@@ -132,15 +132,29 @@ that changed between test days (a condition's `history`) is never pooled: System
 *A figure from `kit analyze` for the crossover demo, with made-up answers: each listener's ratings against the
 real setting value, and the mean.*
 
-## Run it for your own course (phase 6)
+## Run it for your own course
+
+**The easy way, no terminal:**
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/MadsRudolph/listening-test-kit)
+
+1. Click the button. Sign in to Cloudflare (a free account is enough) and to GitHub.
+2. Cloudflare copies the kit into your GitHub, creates the answers store and asks for an **admin key**: type a long
+   random text and keep it (it opens your results page). Then it deploys and shows your address.
+3. Describe your test: edit **`test.json`** in your copy on GitHub (it starts as the System D example). Every saved
+   change rebuilds and redeploys by itself; a mistake in the file stops the build and the build log says what is wrong.
+4. On the lab PC: `git clone` your copy, `python3 -m kit setup-pc`, put the admin key in `web/.admin-key`, set
+   `"server"` in `test.json` to your address, and start the panel: `python3 control-panel/control_panel.py`.
+
+**The terminal way** (any Linux PC with Node 20+):
 
 ```
 python3 -m kit setup-pc [--minidsp]                       # the lab PC: what is missing and how to install it
 npx wrangler login                                        # once, with the course's Cloudflare account (free tier)
-python3 -m kit deploy tests/our-test.json --name our-test-2027 [--domain listening.example.org]
-python3 control-panel/control_panel.py --test-file tests/our-test.json --admin-key deployments/our-test-2027.admin-key
+python3 -m kit deploy test.json --name our-test-2027 [--domain listening.example.org]
+python3 control-panel/control_panel.py --admin-key deployments/our-test-2027.admin-key
 python3 -m kit results our-test-2027 -o results.csv       # after the sessions
-python3 -m kit analyze tests/our-test.json results.csv -o analysis/
+python3 -m kit analyze test.json results.csv -o analysis/
 python3 -m kit undeploy our-test-2027                    # at the end of the course: removes it, answers included
 ```
 

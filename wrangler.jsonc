@@ -1,0 +1,14 @@
+// The Worker for the "Deploy to Cloudflare" button (and `npx wrangler deploy` from this folder).
+// Cloudflare creates the answers store (RESP) by itself; the build step turns test.json into the plan.
+// The original System D deployment keeps its own config in web/wrangler.jsonc; kit deploy writes one per deployment.
+{
+  "name": "listening-test",
+  "main": "web/src/worker.js",
+  "compatibility_date": "2026-09-01",
+  "build": { "command": "python3 -m kit build test.json -o web/src/plan.js" },
+  "assets": { "directory": "./web/public", "binding": "ASSETS" },
+  "durable_objects": { "bindings": [{ "name": "SOLO", "class_name": "SoloRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SoloRoom"] }],
+  "kv_namespaces": [{ "binding": "RESP" }],
+  "workers_dev": true
+}

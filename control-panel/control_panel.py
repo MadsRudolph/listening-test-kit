@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Listening-test control panel: the operator's side of the listening-test kit.
 
-    python3 control_panel.py                                  # the System D example test
+    python3 control_panel.py                                  # your test: ../test.json
     python3 control_panel.py --test-file ../examples/x/test.json
     python3 control_panel.py --test                           # silent: mpv plays to a null output (nothing is heard)
 
@@ -30,7 +30,7 @@ STEPS_JS = HERE / 'panel_steps.js'
 sys.path.insert(0, str(HERE.parent))
 import kit  # noqa: E402  (the test-definition engine, ../kit)
 
-DEFAULT_TEST = HERE.parent / 'examples' / 'system-d' / 'test.json'
+DEFAULT_TEST = HERE.parent / 'test.json'                 # your test (starts as a copy of the System D example)
 
 # Where the music library may be, in order of preference (the first that exists wins; a folder set in the
 # page overrides this).
@@ -2083,7 +2083,7 @@ def main():
     ap.add_argument('--test', '--null-audio', dest='null_audio', action='store_true',
                     help='silent test mode: mpv plays to a null output')
     ap.add_argument('--no-browser', action='store_true', help='do not open the browser')
-    ap.add_argument('--test-file', default=str(DEFAULT_TEST), help='the test definition (default: the System D example)')
+    ap.add_argument('--test-file', default=str(DEFAULT_TEST), help='the test definition (default: ../test.json)')
     ap.add_argument('--admin-key', help='the deployment\'s admin key file (kit deploy prints it; default ../web/.admin-key)')
     ap.add_argument('--settings', default=str(HERE / 'panel_settings.json'))
     ap.add_argument('--cache', default=str(HERE / 'loudness_cache.json'))
@@ -2122,7 +2122,7 @@ def main():
         panel.close()
 
 
-use_plan()                          # the System D example until main() loads the chosen test file
+use_plan(HERE.parent / 'examples' / 'system-d' / 'test.json')   # the System D example until main() loads the chosen test
 
 if __name__ == '__main__':
     main()

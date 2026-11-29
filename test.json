@@ -1,0 +1,154 @@
+// YOUR TEST. This is the file the "Deploy to Cloudflare" button, the control panel and kit deploy use.
+// It starts as a copy of the System D example (examples/system-d/test.json); change it into your own test.
+// After editing it on GitHub, the deployment rebuilds by itself. Check it first:  python3 -m kit check test.json
+// Lines starting with // are comments.
+{
+  "kit": 1,
+  "test": {
+    "title": "System D listening test",
+    "course": "34870 Electroacoustics",
+    "group": "Group 10",
+    "loudspeaker": "System D: DALI Spektor 2 mid/tweeter + Scan-Speak 26W/8534G00 woofer in an 88 L vented box, MiniDSP crossover at 325 Hz",
+    "room": "IEC listening room"
+  },
+
+  // Everything a condition can change. By default the operator sets these by hand: the panel says what to set
+  // and waits for "Set done". Numbers need a "unit"; "range" keeps them within safe limits; "hint" says where
+  // the setting is. Listeners never see these: the form only says "Part B · Sample 2".
+  "settings": {
+    "woofer": { "label": "Woofer level", "hint": "MiniDSP Out 1 gain", "unit": "dB", "range": [-18, 0] },
+    "midtw":  { "label": "Mid + tweeter level", "hint": "MiniDSP Out 2 gain", "unit": "dB", "range": [-6, 0] },
+    "Rp":     { "label": "Rp", "hint": "tweeter series resistor, on the crossover board" },
+    "vent":   { "label": "Vent" }
+  },
+  // The loudspeaker as designed. Every condition below is the design plus its own changes.
+  "design": { "woofer": -5.8, "midtw": 0, "Rp": "8.2 Ω", "vent": "one open (160 mm), the other plugged" },
+
+  // Optional: let a device set some settings by itself. Leave this out and everything is set by hand.
+  // Here a MiniDSP 2x4 HD on USB sets the two gains (output 0 = Out 1); Rp and the vent stay by hand.
+  // "filters" (optional): the crossover biquads the panel's "Load filters" button writes, per output.
+  "automation": {
+    "minidsp_2x4hd": {
+      "outputs": { "woofer": 0, "midtw": 1 },
+      "filters": { "0": "examples/system-d/dsp/MiniDSP_woofer_out1.txt", "1": "examples/system-d/dsp/MiniDSP_midtw_out2.txt" },
+      // exactly two biquads per output (an LR4): a file with four means the high-pass was pasted twice
+      "filter_biquads": 2
+    }
+  },
+  // The audio interface the music must play through (the panel warns when the system output is another one).
+  "output_device": "Schiit Modi",
+  // Where the phone form lives (the course's own deployment).
+  "server": "https://listening.madsrudolph.dev",
+
+  "sessions": {
+    "seats": [
+      { "id": "L", "label": "Left" },
+      { "id": "M", "label": "Middle", "note": "reference seat, on axis, at the marked chair" },
+      { "id": "R", "label": "Right" }
+    ],
+    "rating_seconds": 40,
+    "gap_seconds": 2,
+    "solo": true
+  },
+
+  "tracks": [
+    { "id": "track1", "name": "Track 1", "about": "Alison Krauss · female vocal",
+      "title": "Alison Krauss & Union Station – When You Say Nothing At All",
+      "spotify": "spotify:track:6HveTIMynTMzTc5L0TcS20", "start": 11, "length": 70 },
+    { "id": "track2", "name": "Track 2", "about": "Sade · vocal + bass line",
+      "title": "Sade – Smooth Operator (single version)",
+      "spotify": "spotify:track:1Hv1VTm8zeOeybub15mA2R", "start": 0, "length": 70 },
+    { "id": "track3", "name": "Track 3", "about": "The Prodigy · bass, electronic",
+      "title": "The Prodigy – Breathe",
+      "spotify": "spotify:track:0Ja4hLKiUSw01E01pJ1yGr", "start": 0, "length": 49 },
+    { "id": "track4", "name": "Track 4", "about": "Pink Floyd · full band",
+      "title": "Pink Floyd – Shine On You Crazy Diamond (Pts. 1-5)",
+      "spotify": "spotify:track:6pnwfWyaWjQiHCKTiZLItr", "start": 264, "length": 56 }
+  ],
+
+  // Asked once per listener, before Part A (ids from the question library, see kit/questions.py).
+  "listener_questions": ["hearing", "experience", "group_member"],
+
+  "parts": [
+    { "id": "A", "kind": "rate", "title": "Part A",
+      "intro": "Rate the loudspeaker as it is.",
+      "tracks": ["track1", "track2", "track3", "track4"],
+      "questions": ["bass_amount", "bass_quality", "natural", "treble_amount", "treble_smooth", "clarity", "overall"],
+      "note": true,
+      "solo": "optional" },
+
+    { "id": "B", "kind": "blind", "title": "Part B · woofer level",
+      // "title" is for the operator and the results only. A blind part's "intro" gives it an opening page.
+      "intro": "The samples may sound different or the same. Judge each one on its own, then pick your favourite at the end.",
+      "play": ["track2", "track3"],
+      "questions": ["bass_amount", "overall"],
+      "comment": true,
+      "conditions": {
+        "L": { "label": "bass −5.8 dB", "set": { "woofer": -11.6 },
+               "history": [ { "until": "2026-11-26", "set": { "woofer": -7.8 }, "label": "bass −2 dB" } ] },
+        "D": { "label": "the design" },
+        "H": { "label": "bass +5.8 dB", "set": { "woofer": 0 },
+               "history": [ { "until": "2026-11-26", "set": { "woofer": -3.8 }, "label": "bass +2 dB" } ] }
+      },
+      "samples": ["D", "D", "L", "H"],
+      "orders": ["DLDH", "HDLD", "DHLD", "LDHD", "DHDL", "DLHD"],
+      "final": "best" },
+
+    { "id": "C", "kind": "blind", "title": "Part C · tweeter level",
+      "play": ["track4", "track2"],
+      "questions": ["treble_amount", "treble_smooth", "overall"],
+      "sample_ids": ["X", "Y"],
+      "conditions": {
+        "R8": { "label": "Rp 8.2 Ω (the design)" },
+        "R3": { "label": "Rp 3.3 Ω", "set": { "Rp": "3.3 Ω" } }
+      },
+      "samples": ["R8", "R3"],
+      "orders": [["R8", "R3"], ["R3", "R8"], ["R8", "R3"], ["R3", "R8"], ["R8", "R3"], ["R3", "R8"]],
+      "final": "preference",
+      "optional": true,
+      "solo": false,
+      // what the operator reads at each sample; {value} becomes the value to set
+      "operator_note": "Swap Rp on the board, outside the room; the listeners stay seated. If it is already {value}, leave it." },
+
+    // Not on the questionnaire yet: the operator panel can run it, but nobody rates it.
+    { "id": "D", "kind": "blind", "title": "Part D · vent",
+      "play": ["track3"],
+      "questions": [],
+      "conditions": {
+        "open":    { "label": "vent open (the design)" },
+        "plugged": { "label": "both vents plugged", "set": { "vent": "both plugged" } }
+      },
+      "samples": ["open", "plugged"],
+      "orders": [["open", "plugged"], ["plugged", "open"], ["open", "plugged"], ["plugged", "open"], ["open", "plugged"], ["plugged", "open"]],
+      "enabled": false,
+      "solo": false,
+      "auto": false,
+      "operator_note": "All listeners step out. Always pull the plug and refit it, even if nothing changes." }
+  ],
+
+  "closing_questions": ["last_change"],
+
+  // The control panel's "Do not change during the test" list.
+  "do_not_change": ["The amplifier volume", "More than one thing at a time", "The 325 Hz crossover frequency or its coefficients",
+                    "MiniDSP PEQ / Comp / FIR (they stay bypassed)", "The midrange filter parts", "Polarity"],
+
+  // The control panel's Setup checklist (shown to the operator; "how" may use <b>, <code>).
+  "setup": [
+    { "id": "chain", "what": "Signal chain: PC → USB → Schiit Modi → MiniDSP → amplifier → speaker",
+      "how": "Never connect the DAC straight to the amplifier: without the MiniDSP there is no crossover and the midrange gets the full bass. The output in the sidebar must say the Modi." },
+    { "id": "route", "what": "MiniDSP routing, PEQ / Comp / FIR bypassed",
+      "how": "Input 1 (and 2) → Output 1 and Output 2 only; only Xover active. If Spotify is used, route <b>Input 1 and Input 2</b> to both outputs." },
+    { "id": "xover", "what": "Output 2 holds the high-pass once",
+      "how": "Output 1 Xover → Advanced: delete everything, paste <code>MiniDSP_woofer_out1.txt</code>, Process. Output 2: paste <code>MiniDSP_midtw_out2.txt</code> <b>once</b> (exactly two biquads), and check the basic Xover page has no extra filter." },
+    { "id": "gains", "what": "Out 1 −5.8 dB · Out 2 0 dB · invert off · delay 0",
+      "how": "Sample rate 96 kHz, then save the configuration. Amplifier tone controls flat, loudness off, balance centred." },
+    { "id": "tones", "what": "Electrical check with the check tones, volume low", "tool": "tones",
+      "how": "Read the AC voltage at both amplifier outputs with the speaker connected. <b>100 Hz</b>: ch 2 close to 0, only the woofer plays. <b>325 Hz</b>: ch 2 reads <b>0.5×</b> its 1 kHz voltage; <b>0.25× means the filter is doubled</b>. <b>1 kHz</b>: ch 1 close to 0, only the midrange plays (tweeter faintly). The other way round means the amplifier channels are swapped." },
+    { "id": "board", "what": "Rp = 8.2 Ω · one vent open at 160 mm, the other plugged",
+      "how": "The 3.3 Ω resistor (≥ 5 W) and a screwdriver ready for Part C. Red to + on every driver." },
+    { "id": "level", "what": "Level set with track 4, volume knob taped, never touched again", "tool": "level",
+      "how": "Out 1 at −5.8 dB, play track 4, set a comfortably loud level at the middle seat (about 75–80 dB(A)). Tape the knob and write the setting on the operator sheet." },
+    { "id": "seats", "what": "Three seats marked: Left, Middle (reference, on axis), Right",
+      "how": "Three questionnaires per session plus spares, pens, the phone-form QR. A session of three listeners takes about 35 min. The guide does not know the orders; agree the \"next\" signal." }
+  ]
+}

@@ -12,10 +12,26 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 class TestServer(unittest.TestCase):
-    def test_plan_js_is_built_from_the_example(self):
-        want = to_js(kit.build(kit.load(ROOT / 'examples/system-d/test.json')))
+    def test_plan_js_is_built_from_test_json(self):
+        want = to_js(kit.build(kit.load(ROOT / 'test.json'), ROOT))
         self.assertEqual((ROOT / 'web/src/plan.js').read_text(encoding='utf-8'), want,
-                         'web/src/plan.js is stale: run  python3 -m kit build examples/system-d/test.json -o web/src/plan.js')
+                         'web/src/plan.js is stale: run  python3 -m kit build test.json -o web/src/plan.js')
+
+    def test_root_test_json_is_the_system_d_example(self):
+        # test.json starts as a copy of the example; only the filter paths differ (relative to its own folder)
+        a = kit.build(kit.load(ROOT / 'test.json'), ROOT)
+        b = kit.build(kit.load(ROOT / 'examples/system-d/test.json'), ROOT / 'examples/system-d')
+        fa, fb = (x['automation']['minidsp_2x4hd'].pop('filters') for x in (a, b))
+        self.assertEqual(a, b)
+        self.assertEqual({k: 'examples/system-d/' + v for k, v in fb.items()}, fa)
+
+    def test_root_worker_config_for_the_deploy_button(self):
+        import json, re
+        text = (ROOT / 'wrangler.jsonc').read_text()
+        cfg = json.loads(re.sub(r'^\s*//.*$', '', text, flags=re.M))
+        self.assertEqual(cfg['build']['command'], 'python3 -m kit build test.json -o web/src/plan.js')
+        self.assertEqual(cfg['kv_namespaces'], [{'binding': 'RESP'}])        # no id: Cloudflare creates the store
+        self.assertIn('ADMIN_KEY=', (ROOT / '.dev.vars.example').read_text())
 
     @unittest.skipUnless(shutil.which('node'), 'node not installed')
     def test_worker(self):
