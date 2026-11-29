@@ -1,12 +1,19 @@
 """Smoke test of the real control panel with the real mpv, on any OS (CI runs it on Windows, macOS and Linux).
 
-    python tools/ci/panel_smoke.py
+    python tools/ci/panel_smoke.py                                   # the panel from the repo, with installed mpv/ffmpeg
+    python tools/ci/panel_smoke.py --app dist/ListeningTestKit/ListeningTestKit --tools dist/.../tools   # the built app
 
-Makes a 6 s tone with ffmpeg, starts the panel in silent mode (--test: mpv plays to a null output) with a test file
-whose only track is that tone, then checks over the panel's HTTP API that the page, the plan and the session script
-load, that the track plays (mpv over its IPC: a Unix socket, or a named pipe on Windows) and that it stops.
+Makes a 6 s tone, starts the panel in silent mode (--test: mpv plays to a null output) with a test file whose only
+track is that tone, then checks over the panel's HTTP API that the page, the plan and the session script load, that
+ffmpeg measures the track's loudness, that the track plays (mpv over its IPC: a Unix socket, or a named pipe on
+Windows) and that it stops, and that the rehearsal switch restarts mpv. With --app the built app is tested instead
+(it must find its own mpv, ffmpeg and minidsp; nothing needs to be installed), and --tools runs each carried program.
 """
+import argparse
 import json
+import math
+import struct
+import wave
 import os
 import shutil
 import subprocess
@@ -91,24 +98,59 @@ def mpv_probe(tmp):
             print('\n'.join(log.read_text(encoding='utf-8', errors='replace').splitlines()[-40:]))
 
 
+def tone(path, seconds=6, hz=440, rate=48000):
+    """A stereo sine at -12 dBFS, written with the standard library (no ffmpeg needed to make it)."""
+    amp = int(32767 * 10 ** (-12 / 20))
+    frames = b''.join(struct.pack('<hh', v, v) for v in
+                      (int(amp * math.sin(2 * math.pi * hz * i / rate)) for i in range(int(seconds * rate))))
+    with wave.open(str(path), 'wb') as w:
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(rate); w.writeframes(frames)
+
+
+def run_tools(tools):
+    """Each program the app carries starts and answers (a missing library or a blocked binary shows here)."""
+    tools = Path(tools)
+    ext = '.exe' if os.name == 'nt' else ''
+    found = {}
+    for d in (tools / 'mpv.app' / 'Contents' / 'MacOS', tools / 'ffmpeg' / 'bin', tools):
+        for name in ('mpv', 'ffmpeg', 'ffprobe', 'minidsp'):
+            if name not in found and (d / f'{name}{ext}').is_file():
+                found[name] = d / f'{name}{ext}'
+    for name in ('mpv', 'ffmpeg', 'ffprobe', 'minidsp'):
+        if name not in found:
+            raise SystemExit(f'FAILED: the app carries no {name} ({tools})')
+        args = ['--help'] if name == 'minidsp' else ['--version'] if name == 'mpv' else ['-version']
+        r = subprocess.run([str(found[name])] + args, capture_output=True, text=True, timeout=60, errors='replace')
+        first = (r.stdout or r.stderr).strip().splitlines()[:1]
+        if r.returncode != 0 or not first:
+            raise SystemExit(f'FAILED: {found[name]} {args[0]} -> exit {r.returncode}: {r.stderr[-500:]}')
+        print(f'{name:8} {first[0][:100]}')
+
+
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--app', help='test this built app instead of control_panel.py')
+    ap.add_argument('--tools', help='the tools folder inside the built app: run each program once')
+    a = ap.parse_args()
     sys.path.insert(0, str(ROOT))
-    from kit.setup_pc import find_tools_on_windows
-    print('added to PATH:', find_tools_on_windows() or 'nothing needed')
-    for tool in ('mpv', 'ffmpeg', 'ffprobe'):
-        if not shutil.which(tool):
-            raise SystemExit(f'FAILED: {tool} is not installed')
     tmp = Path(tempfile.mkdtemp())
-    if not os.environ.get('SKIP_MPV_PROBE'):
-        mpv_probe(tmp)
+    if a.tools:
+        run_tools(a.tools)
+    if not a.app:
+        from kit.setup_pc import find_tools_on_windows
+        print('added to PATH:', find_tools_on_windows() or 'nothing needed')
+        for tool in ('mpv', 'ffmpeg', 'ffprobe'):
+            if not shutil.which(tool):
+                raise SystemExit(f'FAILED: {tool} is not installed')
+        if not os.environ.get('SKIP_MPV_PROBE'):
+            mpv_probe(tmp)
     lib = tmp / 'library' / 'Smoke' / 'Test'
     lib.mkdir(parents=True)
-    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=6',
-                    '-ac', '2', str(lib / 'tone.flac')], check=True)
+    tone(lib / 'tone.wav')
     test = json.loads(json.dumps({
         'kit': 1, 'test': {'title': 'Smoke test'}, 'settings': {'level': {'label': 'Level', 'unit': 'dB', 'range': [-6, 0]}},
         'design': {'level': 0}, 'sessions': {'seats': [{'id': 'L', 'label': 'Left'}]},
-        'tracks': [{'id': 'tone', 'name': 'Track 1', 'file': 'Smoke/Test/tone.flac', 'start': 0, 'length': 4}],
+        'tracks': [{'id': 'tone', 'name': 'Track 1', 'file': 'Smoke/Test/tone.wav', 'start': 0, 'length': 4}],
         'parts': [{'id': 'A', 'kind': 'rate', 'tracks': ['tone'], 'questions': ['overall']},
                   {'id': 'B', 'kind': 'blind', 'play': ['tone'], 'questions': ['overall'],
                    'conditions': {'D': {}, 'Q': {'set': {'level': -3}}}, 'samples': ['D', 'Q']}]}))
@@ -116,10 +158,17 @@ def main():
     settings = {'library_dir': str(tmp / 'library')}
     (tmp / 'settings.json').write_text(json.dumps(settings), encoding='utf-8')
     log = open(tmp / 'panel.log', 'w', encoding='utf-8')
-    proc = subprocess.Popen([sys.executable, str(ROOT / 'control-panel' / 'control_panel.py'), '--test', '--no-browser',
-                             '--port', str(PORT), '--test-file', str(tmp / 'test.json'), '--settings', str(tmp / 'settings.json'),
-                             '--cache', str(tmp / 'cache.json')], stdout=log, stderr=subprocess.STDOUT,
-                            env=dict(os.environ, PANEL_STACK_DUMP='1'))
+    panel_args = ['--test', '--no-browser', '--port', str(PORT), '--test-file', str(tmp / 'test.json'),
+                  '--settings', str(tmp / 'settings.json'), '--cache', str(tmp / 'cache.json')]
+    if a.app:                                   # the app's own folder goes to a temporary place, not Documents
+        cmd = [str(Path(a.app).resolve()), '--no-window', '--workspace', str(tmp / 'ws')] + panel_args
+    else:
+        cmd = [sys.executable, str(ROOT / 'control-panel' / 'control_panel.py')] + panel_args
+    env = dict(os.environ, PANEL_STACK_DUMP='1')
+    if a.app:                                   # the app must not lean on an installed mpv or ffmpeg
+        env['PATH'] = os.pathsep.join(d for d in env.get('PATH', '').split(os.pathsep)
+                                      if not any((Path(d) / f).exists() for f in ('mpv', 'mpv.exe', 'ffmpeg', 'ffmpeg.exe')))
+    proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=env)
     try:
         try:
             page = wait('the panel page loads', lambda: api('/'), seconds=60)
@@ -133,11 +182,22 @@ def main():
         plan = api('/api/plan')
         assert plan['test']['title'] == 'Smoke test', plan['test']
         wait('mpv is running', lambda: api('/api/status')['mpv_ok'])
+        lufs = wait('ffmpeg measures the loudness', lambda: api('/api/status')['tracks'][0].get('lufs'), seconds=60)
+        print(f'loudness of the tone: {lufs:.1f} LUFS')
+        if a.app:
+            st = api('/api/status')
+            assert st['app'], 'app mode'
+            assert st['minidsp']['available'], 'the app finds its minidsp'
         api('/api/play', {'tracks': [0], 'label': 'smoke'})
         now = wait('the track plays', lambda: (lambda n: n if n.get('mode') == 'test' and (n.get('elapsed') or 0) > 0.5 else None)(api('/api/status')['now']))
         print(f'playing: {now.get("title")}, {now.get("elapsed"):.1f} s of {now.get("length"):.1f} s')
         api('/api/stop', {})
         wait('the track stops', lambda: api('/api/status')['now'].get('mode') is None)
+        api('/api/mode', {'silent': False})          # the rehearsal switch: mpv restarts with a real output
+        wait('mpv runs after leaving the rehearsal', lambda: (lambda s: not s['null_audio'] and s['mpv_ok'])(api('/api/status')))
+        api('/api/mode', {'silent': True})
+        wait('mpv runs again in the rehearsal', lambda: (lambda s: s['null_audio'] and s['mpv_ok'])(api('/api/status')))
+        print('rehearsal switch: real output and back, mpv running both times')
         devices = api('/api/devices')
         print('devices seen by mpv:', len(devices if isinstance(devices, list) else devices.get('devices', [])))
         print(f'OK on {sys.platform}: page, plan, mpv IPC, play and stop')
@@ -149,7 +209,10 @@ def main():
             proc.kill()
         log.close()
         if os.environ.get('CI'):
-            print((tmp / 'panel.log').read_text(encoding='utf-8', errors='replace')[-3000:])
+            for f in (tmp / 'panel.log', tmp / 'ws' / 'panel.log'):
+                if f.exists() and f.stat().st_size:
+                    print(f'--- {f.name} ---')
+                    print(f.read_text(encoding='utf-8', errors='replace')[-3000:])
 
 
 if __name__ == '__main__':

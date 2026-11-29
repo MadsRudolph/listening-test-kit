@@ -218,6 +218,11 @@ li.ok .what { color: var(--muted); }
 .prog .bar { width: 120px; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
 .prog .bar div { height: 100%; background: var(--accent); width: 0; transition: width .2s; }
 .valid { color: var(--muted); font-size: 13px; margin: -8px 0 20px; max-width: 760px; }
+.notice { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 12px 14px; margin: 0 0 18px; max-width: 900px;
+          border: 1px solid rgba(245, 165, 36, .35); border-radius: var(--r2); background: rgba(245, 165, 36, .06); font-size: 13px; }
+#silentSw { accent-color: var(--warn); }
+.notice.ok { border-color: var(--border2); background: transparent; }
+.notice .sp { flex: 1; }
 
 /* ---------- library ---------- */
 .lib { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 28px; align-items: start; }
@@ -366,7 +371,9 @@ li.ok .what { color: var(--muted); }
       <div class="stat"><span class="dot" id="outDot"></span><div><span id="outName">Output …</span><small id="outSub"></small></div></div>
       <div class="stat"><span class="dot" id="mpvDot"></span><div id="mpvTxt">Player</div></div>
       <span class="pill warn" id="testPill" hidden>Test mode · silent</span>
+      <label class="mini" title="No sound: mpv plays to nowhere and MiniDSP commands are only simulated. Untick for the real test."><input type="checkbox" id="silentSw"> Silent rehearsal</label>
       <button class="linkbtn" id="dontBtn"><span class="dot err" style="margin:0;box-shadow:none;width:6px;height:6px"></span>Do not change …</button>
+      <button class="linkbtn" id="quitBtn" title="Stop the panel and the player">Quit the panel</button>
     </div>
   </aside>
 
@@ -376,6 +383,7 @@ li.ok .what { color: var(--muted); }
       <div class="vhead"><h1>Before the first session</h1><span class="sp"></span>
         <div class="prog"><div class="bar"><div id="setupBar"></div></div><span id="setupCount"></span></div>
         <button class="btn ghost" id="setupReset">Untick all</button></div>
+      <div class="notice" id="musicNote" hidden></div>
       <p class="valid" id="validNote">A listening test validates the design: anything changed because of it has to be measured again afterwards.</p>
       <ul class="checks" id="checks"></ul>
     </section>
@@ -420,7 +428,8 @@ li.ok .what { color: var(--muted); }
         <ul class="soloreq">
           <li><b>MiniDSP over USB works:</b> Output view → Apply test gains automatically ticked → Check connection → Set design now. <span id="soloDsp"></span></li>
           <li><b>Setup checklist done</b>, the loudspeaker at the design. <span id="soloSkip"></span></li>
-          <li><b>The PC stays awake:</b> no suspend or screen lock, charger in. Internet on (the phone reaches the PC through <span class="soloHost"></span>). <span id="soloNet"></span></li>
+          <li><b>The PC stays awake:</b> no suspend or screen lock, charger in. Internet on (the phone reaches the PC through <span class="soloHost"></span>). <span id="soloNet"></span>
+            <div id="keyBox" style="display:none;margin-top:8px;gap:8px;flex-wrap:wrap"><input class="field" id="keyIn" placeholder="Paste the admin key (kit deploy printed it)" style="flex:1 1 300px" autocomplete="off"><button class="btn" id="keySave">Save key</button></div></li>
         </ul>
         <label class="switch" id="soloPartAL"><input type="checkbox" id="soloPartA" checked> <span id="soloPartAT"></span></label>
         <div style="margin-top:14px;display:flex;gap:10px;align-items:center"><button class="btn ok" id="soloStart">Start solo round</button><span class="sub" id="soloProb"></span></div>
@@ -495,7 +504,7 @@ li.ok .what { color: var(--muted); }
           <div><select class="field" id="devSel" style="width:100%;max-width:520px"></select>
             <div class="sub" style="margin-top:8px">Panel volume fixed at <span class="mono" style="color:var(--text)">100 %</span>. Set the level once with the amplifier knob, tape it, and change no volume during the test.</div></div></div>
         <div class="orow"><div class="l">Library folder<small>The first folder that exists is used.</small></div>
-          <div><div style="display:flex;gap:8px;flex-wrap:wrap"><input class="field" id="libDir" placeholder="Automatic" style="flex:1 1 300px"><button class="btn" id="libDirSave">Use</button><button class="btn ghost" id="libRescan">Rescan</button></div>
+          <div><div style="display:flex;gap:8px;flex-wrap:wrap"><input class="field" id="libDir" placeholder="Automatic" style="flex:1 1 300px"><button class="btn" id="libPick">Choose …</button><button class="btn" id="libDirSave">Use</button><button class="btn ghost" id="libRescan">Rescan</button></div>
             <div class="sub" id="libCands" style="margin-top:8px"></div></div></div>
         <div class="orow"><div class="l">Target loudness<small>Local test tracks and the library.</small></div>
           <div><label class="mini"><input class="field num" id="target" type="number" step="0.5" style="width:72px"> LUFS</label>
@@ -766,6 +775,8 @@ function renderNow() {
     : modi ? 'Output' : `Not the ${PLAN.output_device}`;
   $('mpvDot').className = 'dot ' + (ST.mpv_ok ? 'ok' : 'err'); $('mpvTxt').textContent = ST.mpv_ok ? 'Player ready' : 'Player restarting …';
   $('testPill').hidden = !ST.null_audio;
+  if (!modeBusy) $('silentSw').checked = !!ST.null_audio;
+  renderMusicNote();
   $('sinkInfo').innerHTML = `<span class="dot ${o.unknown ? '' : outputOk(desc) ? 'ok' : 'warn'}"></span>${esc(desc)}`;
   $('sinkSub').innerHTML = o.unknown
     ? 'The panel cannot read the system default on this computer: choose the interface under Panel output below.'
@@ -779,6 +790,53 @@ async function poll() {
   catch (e) { $('npTitle').textContent = 'Panel not reachable · is control_panel.py running?'; }
   setTimeout(poll, 250);
 }
+
+// ---------------- the app's extras: rehearsal switch, music folder, test folder, quit ----------------
+let modeBusy = false;
+$('silentSw').onchange = async () => {
+  const silent = $('silentSw').checked; modeBusy = true;
+  try { await api('/api/mode', { silent }); toast(silent ? 'Silent rehearsal: nothing is heard, MiniDSP simulated.' : 'Real test: sound on.', true); }
+  catch (e) { $('silentSw').checked = !silent; }
+  modeBusy = false;
+};
+async function chooseMusic() {
+  try {
+    const r = await api('/api/pick-folder', { use: true });
+    if (r.path) { toast('Music folder: ' + r.path, true); if (typeof loadLibrary === 'function') loadLibrary(); }
+  } catch (e) { view === 'out' || show('out'); }
+}
+function renderMusicNote() {
+  const box = $('musicNote'); if (!ST || !S) return;
+  const rows = ST.tracks.map((t, i) => ({ t, s: S.tracks[i] })).filter(x => x.s);
+  const local = rows.filter(x => x.s.kind !== 'stream'), streams = rows.length - local.length;
+  const found = local.filter(x => x.t.exists).length;
+  const line = (dot, text, button) => `<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;width:100%">`
+    + `<span class="dot ${dot}" style="margin:0"></span><span style="flex:1 1 320px">${text}</span>${button || ''}</div>`;
+  const lines = [];
+  if (local.length && found < local.length)
+    lines.push(line('warn', `<b>${found} of ${local.length} test tracks found</b> in ${ST.library_root ? '<span class="mono">' + esc(ST.library_root) + '</span>' : 'no music folder yet'}. Choose the folder that holds them (Artist / Album / track).`,
+      '<button class="btn" id="musicPick">Choose the music folder …</button>'));
+  if (streams && ST.platform !== 'linux')
+    lines.push(line('warn', `<b>${streams} track${streams > 1 ? 's play' : ' plays'} from Spotify</b>, which the panel can only control on Linux. Use local files: in the Tracks view switch each to a file, or give each track a <span class="mono">"file"</span> in the test file.`,
+      '<button class="btn ghost" id="musicTracks">Tracks view</button>'));
+  if (ST.app)
+    lines.push(line('', `<span class="faint">Your test file and settings:</span> <span class="mono">${esc(ST.test_dir)}</span>`,
+      '<button class="btn ghost" id="openTestDir">Open the folder</button>'));
+  const html = lines.join('');
+  if (box.dataset.html === html) return;
+  box.dataset.html = html; box.innerHTML = html; box.hidden = !html;
+  box.classList.toggle('ok', !html.includes('dot warn'));
+  const mp = $('musicPick'); if (mp) mp.onclick = () => chooseMusic();
+  const mt = $('musicTracks'); if (mt) mt.onclick = () => show('tracks');
+  const od = $('openTestDir'); if (od) od.onclick = () => api('/api/open-folder', {});
+}
+$('keySave').onclick = async () => {
+  const r = await api('/api/admin-key', { key: $('keyIn').value }); $('keyIn').value = ''; toast(r.message, true); SOLO = await api('/api/solo'); renderSolo();
+};
+$('quitBtn').onclick = async () => {
+  try { await api('/api/quit', {}); } catch (e) {}
+  document.body.innerHTML = '<div style="display:grid;place-items:center;height:100vh;color:#8b9099;font:15px Inter,system-ui,sans-serif">The panel has stopped. You can close this tab.</div>';
+};
 
 // ---------------- steps: the session script comes from the plan (panel_steps.js) ----------------
 let PLAN = null;
@@ -859,7 +917,8 @@ function renderSolo() {
     : x.problem ? `<span style="color:var(--err)">${esc(x.problem)}</span>`
     : d.last_error ? `<span style="color:var(--err)">Last error: ${esc(d.last_error)}</span>`
     : d.last_gains ? '<span style="color:var(--ok)">Last set OK.</span>' : '<span class="faint">Not set yet this run.</span>';
-  $('soloNet').innerHTML = x.key ? '' : '<span style="color:var(--err)">Admin key missing (web/.admin-key).</span>';
+  $('soloNet').innerHTML = x.key ? '' : '<span style="color:var(--err)">Admin key missing: paste it below.</span>';
+  $('keyBox').style.display = x.key ? 'none' : 'flex';
   $('soloStart').disabled = !!x.problem || !x.key;
   $('soloProb').textContent = x.problem || '';
   if (!x.active) return;
@@ -1059,6 +1118,7 @@ $('libMono').onchange = () => saveSettings({ lib_mono: $('libMono').checked });
 $('libMatch').onchange = () => saveSettings({ lib_match: $('libMatch').checked });
 $('libOff').onchange = () => saveSettings({ lib_offset: +$('libOff').value });
 $('target').onchange = () => saveSettings({ target_lufs: +$('target').value });
+$('libPick').onclick = () => chooseMusic();
 $('libDirSave').onclick = async () => { await saveSettings({ library_dir: $('libDir').value }); loadLibrary(); };
 $('libRescan').onclick = async () => { await api('/api/library/rescan', {}); loadLibrary(); };
 

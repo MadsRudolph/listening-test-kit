@@ -11,17 +11,15 @@ and what comes next. The listeners answer on their phones (or on the printed que
 
 ## Before the first session
 
-1. **Start the panel**, from the kit's folder:
-   ```
-   python3 -m kit panel          (py -m kit panel on Windows)
-   ```
-   It opens in the browser at http://127.0.0.1:8771. Leave the terminal open; Ctrl+C stops it. To rehearse without
-   sound, add `--test`.
+1. **Start the panel:** double-click the **Listening Test Kit** app. It opens the panel in the browser at
+   http://127.0.0.1:8771 and shows a small window; untick **Silent rehearsal** there (or in the panel's sidebar) for
+   the real test, and **Quit** stops everything. From the source instead: `python3 -m kit panel` in the kit's folder
+   (`py -m kit panel` on Windows; leave the terminal open, Ctrl+C stops it; `--test` for the silent rehearsal).
 2. **Output view:** the panel output and the system output must be the test's audio interface. A green dot in the
    sidebar means it is; amber means the sound goes somewhere else. If the test uses MiniDSP automation, tick
    *Apply test gains automatically*, then *Check connection* and *Set design now*.
-3. **Tracks view:** every track shows its file, start, end and loudness. A red line means the file is missing: set the
-   library folder in the Output view.
+3. **Tracks view:** every track shows its file, start, end and loudness. A red line means the file is missing: click
+   **Choose the music folder** (Setup view) or set the library folder in the Output view.
 4. **Setup view:** work through the checklist. The ticks are remembered in this browser.
 5. **Set the level once** with the level track, at the reference seat. Tape the volume knob and never touch it again.
 6. **Print** the operator sheet and a few paper questionnaires as a backup:

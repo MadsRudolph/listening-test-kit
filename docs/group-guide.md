@@ -241,7 +241,10 @@ the conditions that change something by hand; going back to the design between s
 the panel tells the operator about it at every sample. When you edit on GitHub with the deploy button, a broken file stops the build, and the build log shows
 this same list.
 
-Then rehearse silently on your laptop. Nothing is heard and nothing is sent to a MiniDSP:
+Then rehearse silently on your laptop. Nothing is heard and nothing is sent to a MiniDSP. With the
+[app](https://github.com/MadsRudolph/listening-test-kit/releases/latest): put your `test.json` in
+Documents › Listening Test Kit (the app's **Open the folder** button), start the app and tick **Silent rehearsal**.
+From the source:
 
 ```
 python3 -m kit panel --test                                  # uses test.json (py on Windows)

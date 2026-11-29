@@ -23,7 +23,7 @@ autumn 2026): Group 10 ran its System D test with it in the IEC listening room o
 |---|---|
 | A Cloudflare account | free plan. It holds the phone form and the answers. 100,000 requests a day is far more than a test day uses |
 | A GitHub account | to hold the course's copy of the kit (private if you like) |
-| A lab PC | a Windows, macOS or Linux PC near the listening room with Python 3, mpv and ffmpeg (`python3 -m kit setup-pc` says what is missing) |
+| A lab PC | a Windows, macOS or Linux PC near the listening room with the [app](https://github.com/MadsRudolph/listening-test-kit/releases/latest) installed (one download, nothing else needed; from the source: Python 3, mpv and ffmpeg, and `python3 -m kit setup-pc` says what is missing) |
 | Optional | a MiniDSP 2x4 HD on USB, for automatic level changes and solo rounds |
 
 There are no licence costs and no servers to maintain.

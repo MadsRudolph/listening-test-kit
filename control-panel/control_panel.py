@@ -20,20 +20,23 @@ on Windows). Streaming players are controlled over D-Bus (MPRIS) with `busctl`, 
 Only the Python standard library is used, plus mpv, ffmpeg, busctl and pactl (and optionally the minidsp
 CLI from minidsp-rs, which sets the MiniDSP 2x4 HD output gains over USB; see README).
 """
-import argparse, ctypes, json, math, os, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request, webbrowser
+import _thread, argparse, ctypes, json, math, os, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request, webbrowser
 
 IS_WIN = os.name == 'nt'
 IS_LINUX = sys.platform.startswith('linux')        # MPRIS (Spotify control) and pactl exist only here
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+# In the packaged app (PyInstaller) the page and the kit's data files sit in the bundle's control-panel/ folder.
+HERE = (Path(sys._MEIPASS) / 'control-panel') if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent
 HTML_FILE = HERE / 'panel.html'
 STEPS_JS = HERE / 'panel_steps.js'
 sys.path.insert(0, str(HERE.parent))
 import kit  # noqa: E402  (the test-definition engine, ../kit)
 
 DEFAULT_TEST = HERE.parent / 'test.json'                 # your test (starts as a copy of the System D example)
+APP_MODE = False          # True when started by the packaged app (app/launcher.py): the page shows its extras
+QUIT = None               # how /api/quit stops the panel (set in main)
 
 # Where the music library may be, in order of preference (the first that exists wins; a folder set in the
 # page overrides this).
@@ -110,6 +113,38 @@ def _die_with_parent():
         pass
 
 
+class _Spawner:
+    """PR_SET_PDEATHSIG fires when the *thread* that started the child ends, not the process. So every mpv is
+    started from this one thread, which lives as long as the panel: an mpv started again from a short-lived thread
+    (a web request switching to the rehearsal, the reader thread after a crash) is not killed when that thread ends."""
+    _it = None
+
+    def __init__(self):
+        import queue
+        self.q = queue.Queue()
+        threading.Thread(target=self._run, daemon=True, name='mpv-spawner').start()
+
+    def _run(self):
+        while True:
+            fn, box, done = self.q.get()
+            try:
+                box.append(fn())
+            except BaseException as e:            # handed back to the caller
+                box.append(e)
+            done.set()
+
+    @classmethod
+    def popen(cls, *a, **kw):
+        if cls._it is None:
+            cls._it = cls()
+        box, done = [], threading.Event()
+        cls._it.q.put((lambda: subprocess.Popen(*a, **kw), box, done))
+        done.wait()
+        if isinstance(box[0], BaseException):
+            raise box[0]
+        return box[0]
+
+
 def fmt_time(s):
     s = max(0, int(round(s)))
     return f'{s // 60}:{s % 60:02d}'
@@ -151,6 +186,42 @@ def spotify_uri(text):
 
 class MiniDSPError(RuntimeError):
     """A MiniDSP command could not be run or was refused. The message is shown to the operator."""
+
+
+def pick_folder(title='Choose the folder with the test tracks', start=''):
+    """The computer's own folder dialog. Returns the chosen folder, '' if cancelled; RuntimeError if there is none."""
+    start = start if start and os.path.isdir(start) else str(Path.home())
+    if IS_WIN:
+        ps = ("Add-Type -AssemblyName System.Windows.Forms; [Console]::OutputEncoding = [Text.Encoding]::UTF8; "
+              "$o = New-Object System.Windows.Forms.Form -Property @{TopMost = $true}; "
+              "$d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = $env:LTK_TITLE; "
+              "$d.SelectedPath = $env:LTK_START; $d.ShowNewFolderButton = $false; "
+              "if ($d.ShowDialog($o) -eq 'OK') { $d.SelectedPath }")
+        cmd = ['powershell', '-NoProfile', '-STA', '-Command', ps]
+    elif sys.platform == 'darwin':
+        cmd = ['osascript', '-e', 'on run argv', '-e', 'tell application "System Events" to activate',
+               '-e', 'POSIX path of (choose folder with prompt (item 1 of argv) default location (POSIX file (item 2 of argv)))',
+               '-e', 'end run', title, start]
+    elif shutil.which('zenity'):
+        cmd = ['zenity', '--file-selection', '--directory', f'--title={title}', f'--filename={start}/']
+    elif shutil.which('kdialog'):
+        cmd = ['kdialog', '--getexistingdirectory', start, '--title', title]
+    else:
+        raise RuntimeError('this computer has no folder dialog (zenity or kdialog): type the folder instead')
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace',
+                       env=dict(os.environ, LTK_TITLE=title, LTK_START=start),
+                       creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0) if IS_WIN else 0)
+    path = r.stdout.strip().splitlines()[-1].strip() if r.returncode == 0 and r.stdout.strip() else ''
+    return path.rstrip('/\\') if len(path) > 3 else path
+
+
+def open_folder(path):
+    """Show a folder in Explorer / Finder / the file manager."""
+    if IS_WIN:
+        os.startfile(path)                                   # noqa: S606 (a local folder the panel itself uses)
+    else:
+        subprocess.Popen(['open' if sys.platform == 'darwin' else 'xdg-open', str(path)],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 class MiniDSPControl:
@@ -926,13 +997,17 @@ class Mpv:
     OBSERVE = ['time-pos', 'pause', 'path', 'duration', 'playlist-pos', 'playlist-count', 'idle-active',
                'media-title', 'audio-device', 'volume-gain', 'audio-device-list']
 
+    count = 0                   # one IPC name per mpv this panel starts (a mode change starts a new one)
+
     def __init__(self, null_audio, device, on_event):
         self.null_audio, self.device, self.on_event = null_audio, device, on_event
+        Mpv.count += 1
+        tag = f'{os.getpid()}' + (f'-{Mpv.count}' if Mpv.count > 1 else '')
         if IS_WIN:
-            self.sock_path = rf'\\.\pipe\listening-panel-mpv-{os.getpid()}'
+            self.sock_path = rf'\\.\pipe\listening-panel-mpv-{tag}'
         else:
             base = os.environ.get('XDG_RUNTIME_DIR') or tempfile.gettempdir()
-            self.sock_path = os.path.join(base, f'listening-panel-mpv-{os.getpid()}.sock')
+            self.sock_path = os.path.join(base, f'listening-panel-mpv-{tag}.sock')
         self.proc = self.sock = None
         self.send_lock = threading.Lock()
         self.rid = 0
@@ -955,8 +1030,8 @@ class Mpv:
         extra = dict(preexec_fn=_die_with_parent) if IS_LINUX else {}
         if IS_WIN:
             extra = dict(creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-        self.proc = subprocess.Popen([exe] + args[1:], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                     stderr=subprocess.DEVNULL, **extra)
+        self.proc = (_Spawner.popen if IS_LINUX else subprocess.Popen)(
+            [exe] + args[1:], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **extra)
         for _ in range(100):
             if IS_WIN or os.path.exists(self.sock_path):
                 try:
@@ -1316,6 +1391,21 @@ class Panel:
             self.message = f'Saved output "{dev}" is not connected; using the system default instead.'
             log(self.message)
             self.mpv.set('audio-device', 'auto')
+
+    def set_mode(self, null_audio):
+        """Switch between the real test and the silent rehearsal while the panel runs: stops what plays and starts
+        mpv again with the null output (rehearsal) or the chosen device; MiniDSP commands are simulated in rehearsal."""
+        null_audio = bool(null_audio)
+        if null_audio == self.null_audio:
+            return
+        with self.lock:
+            self._stop_now()
+        old = self.mpv
+        self.null_audio = self.minidsp.null_audio = null_audio
+        old.close()
+        self.mpv = Mpv(null_audio, self.s.get('audio_device', 'auto'), self._mpv_event)
+        self._check_device()
+        log('mode:', 'silent rehearsal' if null_audio else 'real test (sound on)')
 
     def set_device(self, dev):
         self.s['audio_device'] = dev
@@ -1997,6 +2087,7 @@ class Panel:
                     audio_device_desc=next((d.get('description', '') for d in (self.mpv.props.get('audio-device-list') or [])
                                             if d.get('name') == self.s.get('audio_device')), ''),
                     platform='windows' if IS_WIN else 'linux' if IS_LINUX else 'macos',
+                    app=APP_MODE, test_dir=str(TEST_FILE.parent),
                     minidsp=self.minidsp.status(self.s.get('minidsp_auto', False)),
                     mpv_device=pr.get('audio-device'))
 
@@ -2105,6 +2196,8 @@ def make_handler(panel):
 
         def do_POST(self):
             p = self.path.split('?')[0]
+            if not (self.headers.get('Content-Type') or '').startswith('application/json'):
+                return self.send(415, {'error': 'JSON only'})      # a web page elsewhere cannot post here without asking
             n = int(self.headers.get('Content-Length') or 0)
             try:
                 body = json.loads(self.rfile.read(n) or b'{}')
@@ -2161,6 +2254,22 @@ def make_handler(panel):
                     res['message'] = panel.load_title(int(body['track']))
                 elif p == '/api/device':
                     panel.set_device(body['device'])
+                elif p == '/api/mode':
+                    panel.set_mode(body.get('silent'))
+                    res['silent'] = panel.null_audio
+                elif p == '/api/pick-folder':
+                    path = pick_folder(start=panel.lib.get('root') or '')
+                    res['path'] = path
+                    if path and body.get('use'):
+                        update_settings(panel, {'library_dir': path})
+                elif p == '/api/open-folder':
+                    open_folder(TEST_FILE.parent)
+                elif p == '/api/admin-key':
+                    res['message'] = save_admin_key(body.get('key', ''))
+                elif p == '/api/quit':
+                    if QUIT:
+                        threading.Timer(0.3, QUIT).start()
+                    res['message'] = 'stopping'
                 elif p == '/api/spotify/open':
                     subprocess.Popen(['spotify'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                      start_new_session=True)
@@ -2173,6 +2282,21 @@ def make_handler(panel):
     return H
 
 
+def save_admin_key(key):
+    """Store the deployment's admin key (pasted in the Solo view) where the solo round reads it."""
+    key = str(key).strip()
+    if not re.fullmatch(r'[A-Za-z0-9_-]{20,200}', key):
+        raise ValueError('that does not look like an admin key (kit deploy prints it; letters, digits, - and _)')
+    f = SoloLink.KEY_FILE
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(key + '\n', encoding='utf-8')
+    try:
+        f.chmod(0o600)
+    except OSError:
+        pass
+    return f'admin key saved to {f}'
+
+
 class LocalServer(ThreadingHTTPServer):
     """The panel's web server. HTTPServer.server_bind looks up the computer's network name (socket.getfqdn), which
     takes 30+ seconds on some Macs; the panel only ever listens on 127.0.0.1, so the name is not needed."""
@@ -2183,7 +2307,10 @@ class LocalServer(ThreadingHTTPServer):
         self.server_name, self.server_port = self.server_address[:2]
 
 
-def main():
+def main(argv=None, ui=None):
+    """Start the panel. `ui(url, panel)`, if given, runs on this thread while the server runs on another (the app's
+    window); it returns when the user quits. Without it the server runs here until Ctrl+C or /api/quit."""
+    global QUIT
     for stream in (sys.stdout, sys.stderr):               # a Windows console must never crash on "Ω" or "→"
         try:
             stream.reconfigure(errors='replace')
@@ -2203,7 +2330,7 @@ def main():
     ap.add_argument('--admin-key', help='the deployment\'s admin key file (kit deploy prints it; default ../web/.admin-key)')
     ap.add_argument('--settings', default=str(HERE / 'panel_settings.json'))
     ap.add_argument('--cache', default=str(HERE / 'loudness_cache.json'))
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     try:
         use_plan(a.test_file)
     except (kit.DefinitionError, OSError) as e:
@@ -2234,11 +2361,18 @@ def main():
     if not a.no_browser:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
     try:
-        srv.serve_forever()
+        if ui is None:
+            QUIT = _thread.interrupt_main
+            srv.serve_forever()
+        else:
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            ui(url, panel)
     except KeyboardInterrupt:
         pass
     finally:
         print('\nStopping …')
+        if ui is not None:
+            srv.shutdown()
         panel.close()
 
 

@@ -13,6 +13,23 @@ It works with any loudspeaker, amplifier or DSP: the operator makes the changes 
 Built for DTU course 34870 Electroacoustics, where it ran a real test in the IEC listening room in November 2026
 (see [History](#history)).
 
+## Download the app (the easy way)
+
+**[Download from the Releases page](https://github.com/MadsRudolph/listening-test-kit/releases/latest)**: one file per
+computer, nothing else to install. It carries everything the control panel needs (Python, mpv, FFmpeg and the
+MiniDSP tool), keeps your test in **Documents › Listening Test Kit**, and opens the panel in the browser.
+
+| Computer | File | First start |
+|---|---|---|
+| **Windows** 10/11 | `…-windows-x64-setup.exe` | Run it. Windows may say *"Windows protected your PC"*: click **More info → Run anyway** (the app is not signed with a paid certificate). It installs for you only, no administrator rights, and adds a Start-menu entry. |
+| **macOS** 15+ | `…-macos-arm64.dmg` (Apple silicon) or `…-macos-x86_64.dmg` (Intel) | Open the dmg and drag the app to Applications. The first time macOS says it cannot check the app: **System Settings → Privacy & Security → Open Anyway**. |
+| **Linux** | `…-linux-x86_64.tar.gz` | Unpack it and run `ListeningTestKit`; it adds itself to the app launcher. |
+
+The app opens a small window: **Open the control panel**, **Silent rehearsal** on or off (no sound, the MiniDSP only
+simulated), **Open the folder** with your test file, and **Quit**. In the panel, **Choose the music folder** points it at
+your tracks, and the Solo view takes the deployment's admin key. A portable Windows `.zip` (unzip and run) is on the
+same page. The terminal way below does the same from the source.
+
 ## How it works, in three short animations
 
 **One blind round.** The operator's panel knows which hidden condition is playing and sets it (here a MiniDSP does it
@@ -74,9 +91,10 @@ the tune-by-ear picks. The CSV has one row per answer with the condition filled 
 All screenshots come from a rehearsal with made-up answers and generated demo audio, not from real listeners.
 `tools/screenshots/make_screenshots.mjs` takes them again.
 
-## Quick start (a silent rehearsal, no hardware, no accounts)
+## Quick start from the source (a silent rehearsal, no hardware, no accounts)
 
-Runs on **Windows, macOS and Linux**; every push is tested on all three (see Tests). On Windows type `py` where the
+The [app](#download-the-app-the-easy-way) needs none of this. From the source the kit runs on **Windows, macOS and
+Linux** too; every push is tested on all three (see Tests). On Windows type `py` where the
 commands below say `python3` (in PowerShell or the Command Prompt); on macOS and Linux use `python3`.
 
 ```
@@ -108,8 +126,10 @@ until their files are in the library folder (`~/Music`, or set it in the Output 
    random text and keep it (it opens your results page). Then it deploys and shows your address.
 3. Describe your test: edit **`test.json`** in your copy on GitHub (it starts as the System D example). Every saved
    change rebuilds and redeploys by itself; a mistake in the file stops the build and the build log says what is wrong.
-4. On the lab PC (Windows, macOS or Linux): `git clone` your copy, `python3 -m kit setup-pc`, put the admin key in
-   `web/.admin-key`, set `"server"` in `test.json` to your address, and start the panel: `python3 -m kit panel`.
+4. On the lab PC (Windows, macOS or Linux): install the [app](#download-the-app-the-easy-way) and start it. Click
+   **Open the folder**, put your `test.json` there (or edit the one there) and set `"server"` to your address; paste
+   the admin key in the panel's Solo view. From the source instead: `git clone` your copy, `python3 -m kit setup-pc`,
+   put the admin key in `web/.admin-key` and start the panel with `python3 -m kit panel`.
 
 **The terminal way** (Windows, macOS or Linux, with [Node](https://nodejs.org) 20+):
 
@@ -178,7 +198,12 @@ npm install                                     # the browser tests also playwri
 ```
 
 GitHub Actions runs all of it on Windows, macOS and Linux for every push, plus a smoke test of the real panel with
-the real mpv (`tools/ci/panel_smoke.py`: page, plan, play, stop).
+the real mpv (`tools/ci/panel_smoke.py`: page, plan, loudness, play, stop, rehearsal switch).
+
+The app is built by `.github/workflows/app.yml` (`app/build.py`: PyInstaller, then an installer, dmg or tar.gz) on
+Windows, macOS (Apple silicon and Intel) and Linux. Each build is tested before it is packaged: every program it
+carries is started once, and the same smoke test runs against the built app with mpv and FFmpeg removed from the
+PATH, so it can only pass with its own. Pushing a tag such as `v1.0.0` publishes the downloads as a release.
 
 The kit is tested against the test it was built for. Frozen copies of the original System D server, phone form and
 panel live in `tests/legacy/`. Built from `examples/system-d/test.json`, the kit must give byte-identical results CSVs,
@@ -200,7 +225,13 @@ records how.
   MiniDSP automation possible: the panel drives the MiniDSP 2x4 HD over USB through its `minidsp` command-line program,
   without the official miniDSP software. It is not copied into this repo: `kit setup-pc --install-minidsp` downloads the
   unmodified release from its GitHub page. Thank you!
-- [mpv](https://mpv.io) plays the tracks; [FFmpeg](https://ffmpeg.org) measures loudness and cuts excerpts.
+- [mpv](https://mpv.io) plays the tracks; [FFmpeg](https://ffmpeg.org) measures loudness and cuts excerpts. The app
+  carries their ready-made builds unmodified: mpv from the [mpv releases](https://github.com/mpv-player/mpv/releases)
+  (Windows, macOS) and [pkgforge-dev/mpv-AppImage](https://github.com/pkgforge-dev/mpv-AppImage) (Linux); FFmpeg's
+  LGPL builds from [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) (Windows, Linux) and
+  [ffmpeg.martin-riedl.de](https://ffmpeg.martin-riedl.de) (macOS). `THIRD-PARTY.txt` inside the app lists each file,
+  where it came from, its checksum and its licence. The app also carries the minidsp-rs release, unmodified.
+- The app is packed with [PyInstaller](https://pyinstaller.org) and, on Windows, [Inno Setup](https://jrsoftware.org/isinfo.php).
 - The phone form and server run on [Cloudflare Workers](https://workers.cloudflare.com);
   [matplotlib](https://matplotlib.org) draws the analysis figures; [Playwright](https://playwright.dev) runs the browser
   tests; [manim](https://www.manim.community) made the animations.
@@ -208,4 +239,5 @@ records how.
 ## Licence
 
 [MIT](LICENSE). Music is not included: bring your own files. minidsp-rs, used for the optional MiniDSP automation,
-has its own licence (Apache-2.0).
+has its own licence (Apache-2.0). The programs the app carries keep their own licences: mpv GPL-2.0-or-later, FFmpeg
+LGPL-2.1-or-later (their source code is linked from `THIRD-PARTY.txt`); they are separate programs the app starts.
