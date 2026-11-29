@@ -39,5 +39,5 @@ LISTENER = {
 # Free text at the end.
 CLOSING = {
     'last_change': dict(title='If you could change one thing about how this loudspeaker sounds, what would it be?',
-                        hint='Optional, but very helpful.'),
+                        hint='Optional, but very helpful.', csv_item='last'),
 }

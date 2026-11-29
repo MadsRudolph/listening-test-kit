@@ -44,13 +44,24 @@ change is made by hand unless the optional `"automation"` section hands some set
 ```
 python3 -m kit check examples/system-d/test.json              # plain-language list of anything wrong, or a summary
 python3 -m kit build examples/system-d/test.json -o plan.json  # the expanded plan the kit runs from
-python3 -m unittest discover -s tests -t .                    # 48 tests
+python3 -m unittest discover -s tests -t .                    # 50 tests (incl. the server's, needs Node 20+)
 ```
 
 Leave out a part's `"orders"` and the kit makes balanced ones (a Williams design, or rotations when a condition
-repeats). The tests in `tests/test_system_d.py` prove that the example file describes exactly the test the server,
-form and panel run today. With `LISTENING_RESULTS_DIR` set to the private results, they also decode every recorded answer
-to the same hidden condition the server did. The server, form and panel do not read the file yet (phases 2–4).
+repeats). The tests in `tests/test_system_d.py` prove that the example file describes exactly the System D test as it
+was run. With `LISTENING_RESULTS_DIR` set to the private results, they also decode every recorded answer
+to the same hidden condition the server did. **The server reads it (phase 2).** Build the plan into the Worker, then deploy:
+
+```
+python3 -m kit build examples/system-d/test.json -o web/src/plan.js
+cd web && npx wrangler deploy
+```
+
+`tests/worker/` runs the Worker in Node with in-memory storage. Built from the System D file it must give a
+byte-identical results CSV to the frozen original server (`tests/legacy/worker_v0.js`), and accept and refuse the same
+submissions. A second, made-up test ([examples/crossover-demo](examples/crossover-demo/test.json): two seats, no
+automation, orders made by the kit) runs on the same code. The phone form and the panel still have the System D
+test written in (phases 3–4).
 
 Not in this repository: music (bring your own files), listeners' answers, and the spoken cue recordings
 (`control-panel/cues/*.wav`; the panel runs without them).

@@ -1,6 +1,7 @@
 """Regression: examples/system-d/test.json must describe exactly the test that the current code runs.
 
-The current server, phone form and control panel still have the System D test written into them. These
+The frozen System D server (tests/legacy/worker_v0.js), the phone form and the control panel have the test
+written into them. These
 tests read those files as text and compare: the orders, conditions, gains, questions and answer keys must
 all match the plan built from the definition. Once phases 2-4 make the code read the plan, these become the
 proof that nothing changed for listeners.
@@ -20,7 +21,8 @@ import kit
 from kit import questions as Q
 
 ROOT = Path(__file__).resolve().parent.parent
-WORKER = (ROOT / 'web/src/worker.js').read_text(encoding='utf-8')
+# The server's own copy of the test is gone since phase 2; the frozen System D server is the yardstick.
+WORKER = (ROOT / 'tests/legacy/worker_v0.js').read_text(encoding='utf-8')
 FORM = (ROOT / 'web/public/index.html').read_text(encoding='utf-8')
 PANEL_HTML = (ROOT / 'control-panel/panel.html').read_text(encoding='utf-8')
 PANEL_PY = (ROOT / 'control-panel/control_panel.py').read_text(encoding='utf-8')

@@ -1,0 +1,48 @@
+// A second, made-up example: a group compares two crossover types and three tweeter levels.
+// No automation: every change is made by hand on the DSP, guided by the panel. So no solo rounds.
+// No "orders" either: the kit makes balanced ones.
+{
+  "kit": 1,
+  "test": {
+    "title": "Crossover type and tweeter level",
+    "course": "34870 Electroacoustics",
+    "group": "Example group",
+    "loudspeaker": "2-way bookshelf, active DSP crossover at 2 kHz"
+  },
+  "settings": {
+    "crossover": { "label": "Crossover (DSP preset)" },
+    "tweeter":   { "label": "Tweeter level (DSP output gain)", "unit": "dB", "range": [-6, 6] }
+  },
+  "design": { "crossover": "LR4 at 2 kHz (preset 1)", "tweeter": 0 },
+  "sessions": {
+    "seats": [ { "id": "L", "label": "Left" }, { "id": "R", "label": "Right" } ],
+    "rating_seconds": 30,
+    "gap_seconds": 2,
+    "solo": false
+  },
+  "tracks": [
+    { "id": "voice", "name": "Track 1", "about": "solo voice", "file": "excerpts/voice.flac", "start": 0, "length": 60 },
+    { "id": "band",  "name": "Track 2", "about": "full band",  "file": "excerpts/band.flac",  "start": 30, "length": 60 }
+  ],
+  "listener_questions": ["hearing", "experience"],
+  "parts": [
+    { "id": "A", "kind": "rate", "title": "Part A",
+      "tracks": ["voice", "band"], "questions": ["treble_amount", "clarity", "overall"] },
+    { "id": "B", "kind": "blind", "title": "Part B · crossover type",
+      "play": ["voice", "band"], "questions": ["clarity", "overall"],
+      "conditions": {
+        "LR4": { "label": "Linkwitz-Riley 4th order (the design)" },
+        "BW2": { "label": "Butterworth 2nd order", "set": { "crossover": "BW2 at 2 kHz (preset 2)" } }
+      },
+      "samples": ["LR4", "BW2"], "final": "preference" },
+    { "id": "C", "kind": "blind", "title": "Part C · tweeter level",
+      "play": ["voice"], "questions": ["treble_amount", "overall"], "comment": true,
+      "conditions": {
+        "T0":  { "label": "the design" },
+        "Tm2": { "label": "tweeter −2 dB", "set": { "tweeter": -2 } },
+        "Tp2": { "label": "tweeter +2 dB", "set": { "tweeter": 2 } }
+      },
+      "samples": ["T0", "Tm2", "Tp2"], "final": "best" }
+  ],
+  "closing_questions": ["last_change"]
+}

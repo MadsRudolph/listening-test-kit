@@ -4,7 +4,7 @@ import json
 import sys
 from pathlib import Path
 
-from .definition import DefinitionError, build, load
+from .definition import DefinitionError, build, load, to_js
 
 
 def summary(plan):
@@ -35,7 +35,7 @@ def main(argv=None):
         sp = sub.add_parser(name, help=text)
         sp.add_argument('file')
         if name == 'build':
-            sp.add_argument('-o', '--out', help='write the plan here (default: print it)')
+            sp.add_argument('-o', '--out', help='write the plan here (default: print it); a .js name writes an ES module')
     a = ap.parse_args(argv)
     try:
         plan = build(load(a.file))
@@ -47,6 +47,8 @@ def main(argv=None):
         print('OK')
     else:
         text = json.dumps(plan, indent=1, ensure_ascii=False) + '\n'
+        if a.out and a.out.endswith('.js'):
+            text = to_js(plan)
         if a.out:
             Path(a.out).parent.mkdir(parents=True, exist_ok=True)
             Path(a.out).write_text(text, encoding='utf-8')

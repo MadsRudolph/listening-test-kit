@@ -1,36 +1,40 @@
-// Listening test (34870, Group 10, System D): stores questionnaire answers in KV and shows the results.
+// Listening-test kit server (Cloudflare Worker): stores questionnaire answers in KV and shows the results.
+// Everything about the test itself (parts, hidden conditions, sample orders, questions, seats) comes from
+// ./plan.js, which `python3 -m kit build <test.json> -o web/src/plan.js` writes from the test definition.
+//
 //   POST /api/submit                 one listener's answers (from public/index.html)
-// Three listeners sit in the room at once (seats L, M, R), so the sample order belongs to the SESSION:
-// order row = ((session - 1) mod 6) + 1. A listener is identified as <session><seat>, e.g. 3M.
-//   GET  /results?key=ADMIN_KEY      summary page for the day (means per condition, consistency check)
-//   GET  /results.csv?key=ADMIN_KEY  long-format CSV, same columns as ../results_template.csv (+ id, submitted)
-// Solo rounds (one listener, nobody outside to change settings): the control panel on the PC by the room
-// sets the MiniDSP over USB, and the listener's phone drives it through the SoloRoom Durable Object below.
-//   POST /api/solo/new?key=…   panel: start a round (random Part B order, 4-digit code). Seat 'S', listener '<n>S'
-//   POST /api/solo/panel?key=… panel: report its state, get the round (with the order) and the phone's command
+// Group sessions: the listeners in the room share one sample order per blind part, picked by the SESSION:
+// order row = ((session - 1) mod rows) + 1. A listener is identified as <session><seat>, e.g. 3M.
+//   GET  /results?key=ADMIN_KEY      summary page (means per condition, consistency check)
+//   GET  /results.csv?key=ADMIN_KEY  long-format CSV, one row per answer, hidden conditions filled in
+// Solo rounds (optional; only for parts that automation can set, e.g. levels on a MiniDSP over USB): one
+// listener alone in the room drives the control panel on the PC from the phone, through SoloRoom below.
+//   POST /api/solo/new?key=…   panel: start a round (random sample orders, 4-digit code). Seat 'S', listener '<n>S'
+//   POST /api/solo/panel?key=… panel: report its state, get the round (with the orders) and the phone's command
 //   POST /api/solo/end?key=…   panel: end the round
-//   GET  /api/solo/phone?code= phone: the round's plan and the panel's state (never the order)
-//   POST /api/solo/cmd          phone: {code, action: play|stop, item: A1..A4|B1..B4|T1..T4}
+//   GET  /api/solo/phone?code= phone: the round's plan and the panel's state (never the orders)
+//   POST /api/solo/cmd          phone: {code, action: play|stop, item: <part><k> | T<k>}
 //                               tune page (/tune.html): {code, action: gain, out1, out2}  |  {code, action: pick, out1, out2, track, note}
-// T1..T4 play a track without touching the gains; "gain" sets them by hand (Out 1 -18..0, Out 2 -6..0 dB, 0.1 dB steps).
-// The panel reports a gain to the phone only when it was set by hand or is the design, never after a blind sample.
-// The blind sample orders below must match the table in ListeningTest_Operator.pdf.
+// "gain" sets the automated levels by hand (within their ranges, 0.1 dB steps); the panel reports a gain to the
+// phone only when it was set by hand or is the design, never after a blind sample.
+import PLAN from './plan.js';
 
-const ORDER_B = { // order row -> condition of samples 1..4 (Out 1 gain: L -11.6, D -5.8, H 0 dB from test 3 on;
-                   // tests 1 and 2, 18 and 26 Nov 2026: L -7.8, D -5.8, H -3.8 dB)
-  1: ['D', 'L', 'D', 'H'], 2: ['H', 'D', 'L', 'D'], 3: ['D', 'H', 'L', 'D'],
-  4: ['L', 'D', 'H', 'D'], 5: ['D', 'H', 'D', 'L'], 6: ['D', 'L', 'H', 'D'],
-};
-const ORDER_C = { // order row -> [X, Y] (R8 = Rp 8.2 ohm, R3 = Rp 3.3 ohm)
-  1: ['R8', 'R3'], 2: ['R3', 'R8'], 3: ['R8', 'R3'], 4: ['R3', 'R8'], 5: ['R8', 'R3'], 6: ['R3', 'R8'],
-};
-const row = n => ((n - 1) % 6) + 1;
+const PARTS = PLAN.parts.filter(p => p.enabled);
+const RATE = PARTS.filter(p => p.kind === 'rate');
+const BLIND = PARTS.filter(p => p.kind === 'blind');
+const RATED = PARTS.filter(p => p.questions.length);                     // parts that ask anything
+const SOLO_BLIND = BLIND.filter(p => p.solo === true);
+const SEATS = PLAN.sessions.seats.map(s => s.id);
+const Q = PLAN.questions;
+const rangeOf = q => { const v = Q[q].scale.values; return [Math.min(...v), Math.max(...v)]; };
+const itemsOf = p => (p.kind === 'rate' ? p.items.map(i => i.id) : p.sample_ids);
+const orderRow = (p, n) => ((n - 1) % p.orders.length) + 1;
 
-const A_ATTR = { bass_amount: [-2, 2], bass_quality: [1, 5], natural: [1, 5], treble_amount: [-2, 2], treble_smooth: [1, 5], clarity: [1, 5], overall: [0, 10] };
-const B_ATTR = { bass_amount: [-2, 2], overall: [0, 10] };
-const C_ATTR = { treble_amount: [-2, 2], treble_smooth: [1, 5], overall: [0, 10] };
-const TRACKS = ['track1', 'track2', 'track3', 'track4'];
-const SAMPLES_B = ['sample1', 'sample2', 'sample3', 'sample4'];
+// Tune-by-ear: the levels at MiniDSP outputs 0 and 1 (Out 1 / Out 2), if the test automates them.
+const MINIDSP = (PLAN.automation || {}).minidsp_2x4hd || {};
+const OUT_SETTING = { out1: Object.keys(MINIDSP).find(k => MINIDSP[k] === 0), out2: Object.keys(MINIDSP).find(k => MINIDSP[k] === 1) };
+const TUNE = !!(OUT_SETTING.out1 && OUT_SETTING.out2);
+const GAIN_RANGE = TUNE ? { out1: PLAN.settings[OUT_SETTING.out1].range, out2: PLAN.settings[OUT_SETTING.out2].range } : null;
 
 export default {
   async fetch(req, env) {
@@ -58,7 +62,7 @@ async function solo(req, env, url) {
   if (!['/api/solo/phone', '/api/solo/cmd', ...SOLO_ADMIN].includes(url.pathname)) return json({ ok: false, error: 'not found' }, 404);
   const stub = env.SOLO.get(env.SOLO.idFromName('solo'));
   const res = await stub.fetch(new Request(req.url, { method: req.method, headers: req.headers, body: req.method === 'POST' ? await req.text() : undefined }));
-  if (url.pathname === '/api/solo/new' && res.ok) {                // keep the order for the results page
+  if (url.pathname === '/api/solo/new' && res.ok) {                // keep the orders for the results page
     const j = await res.clone().json();
     if (j.ok) await env.RESP.put(`solo:${j.round.id}`, JSON.stringify(j.round));
   }
@@ -69,8 +73,13 @@ async function solo(req, env, url) {
   return res;
 }
 
-const SOLO_ITEMS = ['A1', 'A2', 'A3', 'A4', 'B1', 'B2', 'B3', 'B4', 'T1', 'T2', 'T3', 'T4'];
-const GAIN_RANGE = { out1: [-18, 0], out2: [-6, 0] };          // the panel checks the same limits again
+// What a solo phone may ask the panel to play: rate items (A1..), solo blind samples (B1..), tune tracks (T1..).
+export const SOLO_ITEMS = [
+  ...RATE.filter(p => p.solo !== false).flatMap(p => p.items.map((_, k) => `${p.id}${k + 1}`)),
+  ...SOLO_BLIND.flatMap(p => p.sample_ids.map((_, k) => `${p.id}${k + 1}`)),
+  ...(TUNE ? PLAN.tracks.map((_, k) => `T${k + 1}`) : []),
+];
+const isRateItem = item => RATE.some(p => item[0] === p.id);
 const okGain = (v, [lo, hi]) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi && Math.abs(v * 10 - Math.round(v * 10)) < 1e-6;
 function randInt(n) { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }
 function shuffled(xs) { const a = [...xs]; for (let i = a.length - 1; i > 0; i--) { const j = randInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -89,10 +98,12 @@ export class SoloRoom {
     const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
     const p = url.pathname;
     if (p === '/api/solo/new' && req.method === 'POST') {
+      if (!PLAN.sessions.solo || !SOLO_BLIND.length) return json({ ok: false, error: 'This test has no part a listener can run alone (solo needs automation).' }, 400);
       const partA = body.partA !== false;
       const code = String(1000 + randInt(9000));
+      const orders = Object.fromEntries(SOLO_BLIND.map(b => [b.id, shuffled(b.samples)]));
       s.round = { id: `${now.toString(36)}-${crypto.randomUUID().slice(0, 6)}`, n: s.nextN++, code, partA,
-        order: shuffled(['D', 'D', 'L', 'H']), created: new Date(now).toISOString(), ended: false };
+        order: orders[SOLO_BLIND[0].id], orders, created: new Date(now).toISOString(), ended: false };
       s.cmd = { seq: 0 }; s.panel = {}; s.phoneSeen = 0; s.fails = [];
       await this.save();
       return json({ ok: true, round: s.round, cmd: s.cmd });
@@ -120,9 +131,12 @@ export class SoloRoom {
     if (p === '/api/solo/cmd' && req.method === 'POST') {
       const item = String(body.item || '');
       if (!['play', 'stop', 'gain', 'pick'].includes(body.action)) return json({ ok: false, error: 'action' }, 400);
-      if (body.action === 'play' && (!SOLO_ITEMS.includes(item) || (!r.partA && item[0] === 'A'))) return json({ ok: false, error: 'item' }, 400);
-      if (['gain', 'pick'].includes(body.action) && !(okGain(body.out1, GAIN_RANGE.out1) && okGain(body.out2, GAIN_RANGE.out2)))
-        return json({ ok: false, error: 'Out 1 must be -18..0 dB and Out 2 -6..0 dB, in 0.1 dB steps' }, 400);
+      if (body.action === 'play' && (!SOLO_ITEMS.includes(item) || (!r.partA && isRateItem(item)))) return json({ ok: false, error: 'item' }, 400);
+      if (['gain', 'pick'].includes(body.action)) {
+        if (!TUNE) return json({ ok: false, error: 'This test has no levels the kit can set (no automation).' }, 400);
+        if (!(okGain(body.out1, GAIN_RANGE.out1) && okGain(body.out2, GAIN_RANGE.out2)))
+          return json({ ok: false, error: `Out 1 must be ${GAIN_RANGE.out1.join('..')} dB and Out 2 ${GAIN_RANGE.out2.join('..')} dB, in 0.1 dB steps` }, 400);
+      }
       if (body.action === 'pick') {                                // a setting the listener chose by ear: kept for the results
         const pick = { round: r.id, n: r.n, out1: body.out1, out2: body.out2, track: String(body.track || '').slice(0, 4),
           note: String(body.note || '').slice(0, 300), t: new Date(now).toISOString() };
@@ -157,17 +171,22 @@ async function submit(req, env) {
   return json({ ok: true, id });
 }
 
+// A part the listener did not run: its run key says "no". Answers are only required when it may be skipped
+// (an optional part, or a rate part a solo listener may leave out).
+const notRun = (p, a) => !!p.run_key && a[p.run_key] === 'no';
+const skipped = (p, a) => notRun(p, a) && (p.optional || (p.kind === 'rate' && a.seat === 'S'));
+
 function inRange(v, [lo, hi]) { return Number.isInteger(v) && v >= lo && v <= hi; }
-function validate(a) {
+export function validate(a) {
   if (!a || typeof a !== 'object') return 'no answers';
   if (!inRange(a.session, [1, 100])) return 'session number';
-  if (!['L', 'M', 'R', 'S'].includes(a.seat)) return 'seat';
+  if (![...SEATS, 'S'].includes(a.seat)) return 'seat';
   if (a.seat === 'S' && (typeof a.solo_id !== 'string' || !/^[a-z0-9-]{4,40}$/.test(a.solo_id))) return 'solo round';
-  for (const k of ['hearing', 'experience', 'group_member']) if (typeof a[k] !== 'string') return k;
-  if (!(a.seat === 'S' && a.A_run === 'no'))
-    for (const t of TRACKS) for (const [k, rg] of Object.entries(A_ATTR)) if (!inRange(a[`A_${t}_${k}`], rg)) return `A ${t} ${k}`;
-  for (const s of SAMPLES_B) for (const [k, rg] of Object.entries(B_ATTR)) if (!inRange(a[`B_${s}_${k}`], rg)) return `B ${s} ${k}`;
-  if (a.C_run !== 'no') for (const s of ['X', 'Y']) for (const [k, rg] of Object.entries(C_ATTR)) if (!inRange(a[`C_${s}_${k}`], rg)) return `C ${s} ${k}`;
+  for (const q of PLAN.listener_questions) if (typeof a[q.id] !== 'string') return q.id;
+  for (const p of RATED) {
+    if (skipped(p, a)) continue;
+    for (const it of itemsOf(p)) for (const q of p.questions) if (!inRange(a[`${p.id}_${it}_${q}`], rangeOf(q))) return `${p.id} ${it} ${q}`;
+  }
   return null;
 }
 function sanitize(a) {
@@ -198,37 +217,55 @@ async function loadAll(env) {
   return subs;
 }
 let SOLO_ROUNDS = {}, PICKS = [];
-// Part B order of a submission: group sessions from the table, solo rounds from their stored random order.
-const orderB = a => a.seat === 'S' ? ((SOLO_ROUNDS[a.solo_id] || {}).order || ['?', '?', '?', '?']) : ORDER_B[row(a.session)];
-const orderName = a => a.seat === 'S' ? 'solo ' + orderB(a).join('') : String(row(a.session));
+// The hidden order of a blind part: group sessions from the plan's rows, solo rounds from their stored random order.
+function orderOf(a, p) {
+  if (a.seat !== 'S') return p.orders[orderRow(p, a.session) - 1];
+  const r = SOLO_ROUNDS[a.solo_id] || {};
+  return (r.orders || {})[p.id] || (p === SOLO_BLIND[0] && r.order) || p.samples.map(() => '?');
+}
+const orderName = a => (a.seat === 'S' ? 'solo ' + (SOLO_BLIND[0] ? orderOf(a, SOLO_BLIND[0]).join('') : '')
+  : String(BLIND[0] ? orderRow(BLIND[0], a.session) : ''));
 
-// One row per answer, with the blind condition filled in from the order tables.
+// One row per answer, with the hidden condition filled in from the orders.
+const LISTENER_COLS = ['group_member', 'experience', 'hearing'];        // fixed order (columns of the paper template)
+function listenerValue(a, q) {
+  const v = a[q.id], f = q.follow_up;
+  return f && v === f.when ? `${v}: ${a[f.key] || ''}` : v;
+}
 function rows(subs) {
   const out = [];
   for (const s of subs) {
-    const a = s.answers, rw = row(a.session), ob = orderB(a);
-    const base = { id: s.id, submitted: s.submitted, listener: `${a.session}${a.seat}`, session: a.session, seat: a.seat,
-      date: s.submitted.slice(0, 10), group_member: a.group_member,
-      experience: a.experience, hearing: a.hearing === 'yes' ? `yes: ${a.hearing_note || ''}` : a.hearing };
+    const a = s.answers;
+    const base = { id: s.id, submitted: s.submitted, listener: `${a.session}${a.seat}`, session: a.session, seat: a.seat, date: s.submitted.slice(0, 10) };
+    for (const q of PLAN.listener_questions) base[q.id] = listenerValue(a, q);
     const push = (part, item, condition, attribute, score) => out.push({ ...base, part, item, condition, attribute, score });
-    if (a.A_run !== 'no') for (const t of TRACKS) for (const k of Object.keys(A_ATTR)) push('A', t, 'D_R8', k, a[`A_${t}_${k}`]);
-    if (a.A_note) push('A', 'note', 'D_R8', 'comment', a.A_note);
-    SAMPLES_B.forEach((smp, i) => {
-      for (const k of Object.keys(B_ATTR)) push('B', smp, ob[i], k, a[`B_${smp}_${k}`]);
-      if (a[`B_comment_${smp}`]) push('B', smp, ob[i], 'comment', a[`B_comment_${smp}`]);
-      if (a[`solo_plays_${'B' + (i + 1)}`]) push('B', smp, ob[i], 'times_played', a[`solo_plays_${'B' + (i + 1)}`]);
-    });
-    if (a.B_best != null) push('B', 'best', a.B_best === 'no difference' ? 'none' : ob[Number(a.B_best) - 1], 'best_sample', a.B_best);
-    if (a.C_run !== 'no') {
-      ['X', 'Y'].forEach((smp, i) => { for (const k of Object.keys(C_ATTR)) push('C', smp, ORDER_C[rw][i], k, a[`C_${smp}_${k}`]); });
-      if (a.C_pref) push('C', 'preference', a.C_pref === 'no difference' ? 'none' : ORDER_C[rw][a.C_pref === 'X' ? 0 : 1], 'preferred', a.C_pref);
+    for (const p of PARTS) {
+      if (!p.questions.length) continue;
+      if (p.kind === 'rate') {
+        if (!notRun(p, a)) for (const it of p.items) for (const q of p.questions) push(p.id, it.id, PLAN.design_label, q, a[`${p.id}_${it.id}_${q}`]);
+        if (p.note_key && a[p.note_key]) push(p.id, 'note', PLAN.design_label, 'comment', a[p.note_key]);
+        continue;
+      }
+      if (notRun(p, a)) continue;
+      const ob = orderOf(a, p);
+      p.sample_ids.forEach((smp, i) => {
+        for (const q of p.questions) push(p.id, smp, ob[i], q, a[`${p.id}_${smp}_${q}`]);
+        if (p.comment && a[`${p.id}_comment_${smp}`]) push(p.id, smp, ob[i], 'comment', a[`${p.id}_comment_${smp}`]);
+        if (a[`solo_plays_${p.id}${i + 1}`]) push(p.id, smp, ob[i], 'times_played', a[`solo_plays_${p.id}${i + 1}`]);
+      });
+      const v = p.final_key ? a[p.final_key] : null;
+      if (p.final === 'best' && v != null) push(p.id, 'best', v === 'no difference' ? 'none' : ob[Number(v) - 1], 'best_sample', v);
+      if (p.final === 'preference' && v) push(p.id, 'preference', v === 'no difference' ? 'none' : ob[p.sample_ids.indexOf(v)], 'preferred', v);
     }
-    if (a.last_change) push('end', 'last', '', 'comment', a.last_change);
+    for (const q of PLAN.closing_questions) if (a[q.key]) push('end', q.csv_item || q.id, '', 'comment', a[q.key]);
   }
   return out;
 }
 
-const COLS = ['listener', 'session', 'seat', 'date', 'group_member', 'experience', 'hearing', 'part', 'item', 'condition', 'attribute', 'score', 'id', 'submitted'];
+const COLS = ['listener', 'session', 'seat', 'date',
+  ...LISTENER_COLS.filter(c => PLAN.listener_questions.some(q => q.id === c)),
+  ...PLAN.listener_questions.map(q => q.id).filter(c => !LISTENER_COLS.includes(c)),
+  'part', 'item', 'condition', 'attribute', 'score', 'id', 'submitted'];
 const csvCell = v => { const s = v == null ? '' : String(v); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 function pickRows() {
   return PICKS.flatMap(p => ['out1', 'out2'].map(k => ({ listener: `${p.n}S`, session: p.n, seat: 'S', date: p.t.slice(0, 10), part: 'tune',
@@ -246,39 +283,69 @@ function stats(xs) {
   return { n: v.length, m: m.toFixed(2), sd: sd.toFixed(2) };
 }
 const cell = st => `<td>${st.m}<span class="sd"> ± ${st.sd}</span></td>`;
+const fmtVal = (k, v) => { const st = PLAN.settings[k] || {}; return `${v}${st.unit ? ' ' + st.unit : ''}`; };
+function conditionText(c) {                                           // "woofer -11.6 dB (-7.8 dB until 2026-11-26)"
+  const ch = Object.entries(c.changes).map(([k, v]) => {
+    const old = c.history.filter(h => h.settings[k] !== v).map(h => `${fmtVal(k, h.settings[k])} until ${h.until}`);
+    return `${k} ${fmtVal(k, v)}${old.length ? ` (${old.join(', ')})` : ''}`;
+  });
+  return ch.length ? ch.join(', ') : 'the design';
+}
 
 function summaryHtml(subs, key) {
   const R = rows(subs).filter(r => r.attribute !== 'comment' && r.attribute !== 'times_played');
-  const pick = (f) => R.filter(f).map(r => r.score);
+  const pick = f => R.filter(f).map(r => r.score);
   const listeners = subs.map(s => `${s.answers.session}${s.answers.seat}`);
   const dupes = [...new Set(listeners.filter((n, i) => listeners.indexOf(n) !== i))];
+  const t = PLAN.test;
+  const hasOverall = p => p.questions.includes('overall');
+  const title = p => esc(p.title || 'Part ' + p.id);
 
-  const aRows = Object.keys(A_ATTR).map(k => `<tr><th>${k}</th>${TRACKS.map(t => cell(stats(pick(r => r.part === 'A' && r.item === t && r.attribute === k)))).join('')}
-    ${cell(stats(pick(r => r.part === 'A' && r.attribute === k)))}</tr>`).join('');
-  const bRows = ['L', 'D', 'H'].map(c => `<tr><th>${c} <span class="sd">${{ L: 'Out 1 −11.6 dB (−7.8 before 27 Nov)', D: '−5.8 dB (design)', H: '0 dB (−3.8 before 27 Nov)' }[c]}</span></th>
-    ${cell(stats(pick(r => r.part === 'B' && r.condition === c && r.attribute === 'overall')))}
-    ${cell(stats(pick(r => r.part === 'B' && r.condition === c && r.attribute === 'bass_amount')))}
-    <td>${R.filter(r => r.part === 'B' && r.attribute === 'best_sample' && r.condition === c).length}</td></tr>`).join('');
-  const bNone = R.filter(r => r.part === 'B' && r.attribute === 'best_sample' && r.condition === 'none').length;
-  const cRows = ['R8', 'R3'].map(c => `<tr><th>${c} <span class="sd">${c === 'R8' ? 'Rp 8.2 Ω' : 'Rp 3.3 Ω'}</span></th>
-    ${cell(stats(pick(r => r.part === 'C' && r.condition === c && r.attribute === 'overall')))}
-    ${cell(stats(pick(r => r.part === 'C' && r.condition === c && r.attribute === 'treble_amount')))}
-    ${cell(stats(pick(r => r.part === 'C' && r.condition === c && r.attribute === 'treble_smooth')))}
-    <td>${R.filter(r => r.part === 'C' && r.attribute === 'preferred' && r.condition === c).length}</td></tr>`).join('');
-  const cNone = R.filter(r => r.part === 'C' && r.attribute === 'preferred' && r.condition === 'none').length;
+  const rateHtml = RATE.filter(p => p.questions.length).map(p => `<h2>${title(p)} · the design</h2>
+    <div class="wrap"><table><tr><th></th>${p.items.map(i => `<th>${esc(i.id)}</th>`).join('')}<th>all tracks</th></tr>
+    ${p.questions.map(q => `<tr><th>${q}</th>${p.items.map(i => cell(stats(pick(r => r.part === p.id && r.item === i.id && r.attribute === q)))).join('')}
+      ${cell(stats(pick(r => r.part === p.id && r.attribute === q)))}</tr>`).join('')}</table></div>`).join('');
 
+  const blindHtml = BLIND.filter(p => p.questions.length).map(p => {
+    const fin = { best: ['chosen best', 'best_sample'], preference: ['preferred', 'preferred'] }[p.final];
+    const head = `<tr><th>condition</th>${p.questions.map(q => `<th>${q}</th>`).join('')}${fin ? `<th>${fin[0]}</th>` : ''}</tr>`;
+    const body = Object.entries(p.conditions).map(([cn, c]) => `<tr><th>${esc(cn)} <span class="sd">${esc(c.label)} · ${esc(conditionText(c))}</span></th>
+      ${p.questions.map(q => cell(stats(pick(r => r.part === p.id && r.condition === cn && r.attribute === q)))).join('')}
+      ${fin ? `<td>${R.filter(r => r.part === p.id && r.attribute === fin[1] && r.condition === cn).length}</td>` : ''}</tr>`).join('');
+    const none = fin ? `<tr><th>no difference</th>${p.questions.map(() => '<td></td>').join('')}<td>${R.filter(r => r.part === p.id && r.attribute === fin[1] && r.condition === 'none').length}</td></tr>` : '';
+    return `<h2>${title(p)}</h2><div class="wrap"><table>${head}${body}${none}</table></div>`;
+  }).join('');
+
+  const seatCols = [...RATE.filter(hasOverall).map(p => [`Part ${p.id}`, r => r.part === p.id && r.attribute === 'overall']),
+    ...BLIND.filter(hasOverall).map(p => { const d = Object.keys(p.conditions).find(c => p.conditions[c].design);
+      return d ? [`Part ${p.id}, ${d}`, r => r.part === p.id && r.condition === d && r.attribute === 'overall'] : null; }).filter(Boolean)];
+  const seatHtml = seatCols.length ? `<h2>By seat · overall 0–10</h2><div class="wrap"><table><tr><th>seat</th>${seatCols.map(c => `<th>${esc(c[0])}</th>`).join('')}</tr>
+    ${PLAN.sessions.seats.map(st => `<tr><th>${esc(st.label)}</th>${seatCols.map(([, f]) => cell(stats(pick(r => r.seat === st.id && f(r))))).join('')}</tr>`).join('')}</table></div>` : '';
+
+  // Consistency: a blind part that plays one condition twice should get about the same overall score both times.
+  const rep = BLIND.find(p => hasOverall(p) && new Set(p.samples).size < p.samples.length);
+  const shown = PLAN.listener_questions.filter(q => !q.follow_up);
   const perL = subs.map(s => {
     const a = s.answers;
-    const dIdx = orderB(a).map((c, i) => c === 'D' ? i : -1).filter(i => i >= 0);
-    const d = dIdx.map(i => a[`B_sample${i + 1}_overall`]);
-    const diff = Math.abs(d[0] - d[1]);
-    const meanA = a.A_run === 'no' ? 'skipped' : stats(TRACKS.map(t => a[`A_${t}_overall`])).m;
-    return `<tr><td>${a.session}${esc(a.seat)}</td><td>${esc(orderName(a))}</td><td>${esc(a.group_member)}</td><td>${esc(a.experience)}</td><td>${meanA}</td>
-      <td>${d.join(' / ')}</td><td class="${diff > 3 ? 'bad' : ''}">${diff}${diff > 3 ? ' (inconsistent)' : ''}</td>
-      <td>${a.C_run === 'no' ? 'skipped' : esc(a.C_pref)}</td><td class="sd">${esc(s.submitted.slice(11, 16))} UTC</td></tr>`;
+    let repCells = '';
+    if (rep) {
+      const ob = orderOf(a, rep), c = ob.find((x, i) => ob.indexOf(x) !== i);
+      const sc = ob.map((x, i) => (x === c ? a[`${rep.id}_${rep.sample_ids[i]}_overall`] : null)).filter(x => x != null);
+      const diff = sc.length > 1 ? Math.abs(sc[0] - sc[1]) : '';
+      repCells = `<td>${sc.join(' / ')}</td><td class="${diff > 3 ? 'bad' : ''}">${diff}${diff > 3 ? ' (inconsistent)' : ''}</td>`;
+    }
+    const rateMean = RATE.filter(hasOverall).map(p => (notRun(p, a) ? 'skipped' : stats(p.items.map(i => a[`${p.id}_${i.id}_overall`])).m));
+    return `<tr><td>${a.session}${esc(a.seat)}</td><td>${esc(orderName(a))}</td>${shown.map(q => `<td>${esc(a[q.id])}</td>`).join('')}
+      ${rateMean.map(m => `<td>${m}</td>`).join('')}${repCells}<td class="sd">${esc(s.submitted.slice(11, 16))} UTC</td></tr>`;
   }).join('');
+  const perHead = `<tr><th>session + seat</th><th>order</th>${shown.map(q => `<th>${esc(q.id.replace('_', ' '))}</th>`).join('')}
+    ${RATE.filter(hasOverall).map(p => `<th>Part ${p.id} overall</th>`).join('')}${rep ? `<th>${rep.id} repeat scores</th><th>|difference|</th>` : ''}<th>sent</th></tr>`;
   const comments = rows(subs).filter(r => r.attribute === 'comment').map(r =>
     `<li><b>${esc(r.listener)}</b> <span class="sd">${r.part} ${r.item}${r.condition ? ' · ' + r.condition : ''}</span>: ${esc(r.score)}</li>`).join('');
+  const tuneHtml = TUNE ? `<h2>Tuning by ear (solo, chosen by hand, not blind)</h2>
+<p class="sd">Settings the listener saved on the tune page. Design: Out 1 ${PLAN.design[OUT_SETTING.out1]} dB, Out 2 ${PLAN.design[OUT_SETTING.out2]} dB.</p>
+<div class="wrap"><table><tr><th>listener</th><th>Out 1</th><th>Out 2</th><th>track</th><th>note</th><th>saved</th></tr>${PICKS.map(p =>
+  `<tr><td>${p.n}S</td><td>${p.out1} dB</td><td>${p.out2} dB</td><td>${esc(p.track)}</td><td>${esc(p.note)}</td><td class="sd">${esc(p.t.slice(0, 16).replace('T', ' '))} UTC</td></tr>`).join('') || '<tr><td colspan="6" class="sd">none yet</td></tr>'}</table></div>` : '';
 
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>Listening Test Results</title><style>
@@ -288,22 +355,14 @@ body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sa
 table{border-collapse:collapse;width:100%;margin:8px 0 18px;font-variant-numeric:tabular-nums}th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;white-space:nowrap}
 .wrap{overflow-x:auto}.sd{color:var(--muted);font-size:12px}.bad{color:var(--bad);font-weight:600}h2{margin:22px 0 4px;font-size:18px}
 a{color:var(--accent)}p{margin:4px 0}</style></head><body><main>
-<h1>Listening test results</h1>
-<p>${subs.length} submission(s). Seat S = a solo round (one listener, the panel set the MiniDSP; Part C not run). Values are mean ± standard deviation. Amount scales: −2 far too little, 0 just right, +2 far too much.
+<h1>${esc(t.title)} · results</h1>
+<p class="sd">${esc([t.group, t.course, t.room].filter(Boolean).join(' · '))}</p>
+<p>${subs.length} submission(s).${SOLO_BLIND.length ? ' Seat S = a solo round (one listener alone; the panel made the changes, parts that need a hand outside are not run).' : ''} Values are mean ± standard deviation. Amount scales: −2 far too little, 0 just right, +2 far too much.
 <a href="/results.csv?key=${encodeURIComponent(key)}">Download CSV</a> · reload the page for new answers.</p>
 ${dupes.length ? `<p class="bad">Session + seat used more than once: ${dupes.join(', ')}. Check the sheets; both submissions are kept.</p>` : ''}
-<h2>Part A · the design (Out 1 −5.8 dB, Rp 8.2 Ω)</h2><div class="wrap"><table><tr><th></th>${TRACKS.map(t => `<th>${t}</th>`).join('')}<th>all tracks</th></tr>${aRows}</table></div>
-<h2>By seat · overall 0–10</h2><p class="sd">Left and right sit off axis, so treble may read lower there.</p><div class="wrap"><table><tr><th>seat</th><th>Part A, all tracks</th><th>Part A treble amount</th><th>Part B, D samples</th></tr>${['L', 'M', 'R'].map(st => `<tr><th>${{ L: 'Left', M: 'Middle', R: 'Right' }[st]}</th>${cell(stats(pick(r => r.seat === st && r.part === 'A' && r.attribute === 'overall')))}${cell(stats(pick(r => r.seat === st && r.part === 'A' && r.attribute === 'treble_amount')))}${cell(stats(pick(r => r.seat === st && r.part === 'B' && r.condition === 'D' && r.attribute === 'overall')))}</tr>`).join('')}</table></div>
-<h2>Part B · woofer level</h2><div class="wrap"><table><tr><th>condition</th><th>overall 0–10</th><th>bass amount</th><th>chosen best</th></tr>${bRows}
-<tr><th>no difference</th><td></td><td></td><td>${bNone}</td></tr></table></div>
-<p class="sd">Keep −5.8 dB if D's bass amount is near 0 and D scores at least as well as L and H.</p>
-<h2>Part C · tweeter level</h2><div class="wrap"><table><tr><th>condition</th><th>overall 0–10</th><th>treble amount</th><th>treble smoothness</th><th>preferred</th></tr>${cRows}
-<tr><th>no difference</th><td></td><td></td><td></td><td>${cNone}</td></tr></table></div>
-<h2>Per listener</h2><div class="wrap"><table><tr><th>session + seat</th><th>order row</th><th>group</th><th>experience</th><th>Part A overall</th><th>D repeat scores</th><th>|difference|</th><th>Part C pref.</th><th>sent</th></tr>${perL}</table></div>
-<h2>Tuning by ear (solo, chosen by hand, not blind)</h2>
-<p class="sd">Settings the listener saved on the tune page. Design: Out 1 −5.8 dB, Out 2 0 dB.</p>
-<div class="wrap"><table><tr><th>listener</th><th>Out 1</th><th>Out 2</th><th>track</th><th>note</th><th>saved</th></tr>${PICKS.map(p =>
-  `<tr><td>${p.n}S</td><td>${p.out1} dB</td><td>${p.out2} dB</td><td>${esc(p.track)}</td><td>${esc(p.note)}</td><td class="sd">${esc(p.t.slice(0, 16).replace('T', ' '))} UTC</td></tr>`).join('') || '<tr><td colspan="6" class="sd">none yet</td></tr>'}</table></div>
+${rateHtml}${seatHtml}${blindHtml}
+<h2>Per listener</h2><div class="wrap"><table>${perHead}${perL}</table></div>
+${tuneHtml}
 <h2>Comments</h2><ul>${comments || '<li class="sd">none yet</li>'}</ul>
 </main></body></html>`;
 }
