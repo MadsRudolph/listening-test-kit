@@ -10,6 +10,39 @@ It works with any loudspeaker and any amplifier or DSP: the operator changes the
 > IEC listening room on 18, 26 and 27 November 2026. Turning it into a kit that any group can configure with
 > one file is the plan in [PRODUCT_PLAN.md](PRODUCT_PLAN.md).
 
+## What it looks like
+
+The listeners answer on their phones. The operator outside the room follows the control panel step by step.
+
+<p>
+  <img src="docs/screenshots/phone-start.png" width="24%" alt="Phone form: start page">
+  <img src="docs/screenshots/phone-part-b.png" width="24%" alt="Phone form: rating a blind sample">
+  <img src="docs/screenshots/phone-solo-sample.png" width="24%" alt="Solo round: the phone starts each sample on the PC">
+  <img src="docs/screenshots/phone-tune.png" width="24%" alt="Tune page: set the levels by ear">
+</p>
+
+*Phone: the start page, rating a blind sample, a solo round where the phone starts each sample on the PC, and the
+tune page (optional MiniDSP automation).*
+
+![Control panel, Steps view: what to set, what to play, what comes after](docs/screenshots/panel-steps.png)
+*Control panel, Steps view. For each step it shows what to **set** (here a level the MiniDSP sets over USB; without
+automation the operator sets it and taps "Set done"), what to **play**, and what comes **after**. The row of dots
+is the whole session; the hidden order is only on this screen, never in the room.*
+
+<p>
+  <img src="docs/screenshots/panel-tracks.png" width="49%" alt="Control panel, Tracks view">
+  <img src="docs/screenshots/panel-solo.png" width="49%" alt="Control panel, Solo view">
+</p>
+
+*Tracks: each excerpt's start, end and loudness (levelled to −23 LUFS). Solo: the code for the phone and what plays.*
+
+![Results page with the hidden conditions decoded](docs/screenshots/results.png)
+*Results page: means per track and per hidden condition, by seat, a consistency check on the repeated sample, and
+the tune-by-ear picks. The CSV has one row per answer with the condition filled in.*
+
+All screenshots come from a rehearsal with made-up answers and generated demo audio, not from real listeners.
+`tools/screenshots/make_screenshots.mjs` takes them again.
+
 ## What it does today
 
 - **Control panel** (`control-panel/`): a small local web app on the PC outside the listening room. It plays the

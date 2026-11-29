@@ -86,7 +86,7 @@ test('System D: results page and access control', async () => {
   const env = makeEnv(NEW, filledKV(5));
   const page = await call(NEW, env, `/results?key=${KEY}`);
   assert.equal(page.status, 200);
-  for (const s of ['System D listening test', 'Part B · woofer level', 'woofer -11.6 dB (-7.8 dB until 2026-11-26)', 'Rp 3.3 Ω', 'Tuning by ear', 'repeat scores'])
+  for (const s of ['System D listening test', 'Part B · woofer level', 'bass −5.8 dB · woofer −11.6 dB (−7.8 dB until 2026-11-26)', 'Rp 3.3 Ω</span>', 'the design</span>', 'Tuning by ear', 'repeat scores'])
     assert.ok(page.text.includes(s), s);
   assert.equal((await call(NEW, env, '/results?key=wrong')).status, 404);
   assert.equal((await call(NEW, env, '/results.csv')).status, 404);

@@ -283,13 +283,13 @@ function stats(xs) {
   return { n: v.length, m: m.toFixed(2), sd: sd.toFixed(2) };
 }
 const cell = st => `<td>${st.m}<span class="sd"> ± ${st.sd}</span></td>`;
-const fmtVal = (k, v) => { const st = PLAN.settings[k] || {}; return `${v}${st.unit ? ' ' + st.unit : ''}`; };
-function conditionText(c) {                                           // "woofer -11.6 dB (-7.8 dB until 2026-11-26)"
+const fmtVal = (k, v) => { const st = PLAN.settings[k] || {}; return `${typeof v === 'number' ? String(v).replace('-', '−') : v}${st.unit ? ' ' + st.unit : ''}`; };
+function conditionText(c) {     // "bass −5.8 dB · woofer −11.6 dB (−7.8 dB until 2026-11-26)"; a change the label already names is not repeated
   const ch = Object.entries(c.changes).map(([k, v]) => {
     const old = c.history.filter(h => h.settings[k] !== v).map(h => `${fmtVal(k, h.settings[k])} until ${h.until}`);
-    return `${k} ${fmtVal(k, v)}${old.length ? ` (${old.join(', ')})` : ''}`;
-  });
-  return ch.length ? ch.join(', ') : 'the design';
+    return !old.length && c.label.includes(fmtVal(k, v)) ? null : `${k} ${fmtVal(k, v)}${old.length ? ` (${old.join(', ')})` : ''}`;
+  }).filter(Boolean);
+  return [c.label, ...ch].join(' · ');
 }
 
 function summaryHtml(subs, key) {
@@ -309,7 +309,7 @@ function summaryHtml(subs, key) {
   const blindHtml = BLIND.filter(p => p.questions.length).map(p => {
     const fin = { best: ['chosen best', 'best_sample'], preference: ['preferred', 'preferred'] }[p.final];
     const head = `<tr><th>condition</th>${p.questions.map(q => `<th>${q}</th>`).join('')}${fin ? `<th>${fin[0]}</th>` : ''}</tr>`;
-    const body = Object.entries(p.conditions).map(([cn, c]) => `<tr><th>${esc(cn)} <span class="sd">${esc(c.label)} · ${esc(conditionText(c))}</span></th>
+    const body = Object.entries(p.conditions).map(([cn, c]) => `<tr><th>${esc(cn)} <span class="sd">${esc(conditionText(c))}</span></th>
       ${p.questions.map(q => cell(stats(pick(r => r.part === p.id && r.condition === cn && r.attribute === q)))).join('')}
       ${fin ? `<td>${R.filter(r => r.part === p.id && r.attribute === fin[1] && r.condition === cn).length}</td>` : ''}</tr>`).join('');
     const none = fin ? `<tr><th>no difference</th>${p.questions.map(() => '<td></td>').join('')}<td>${R.filter(r => r.part === p.id && r.attribute === fin[1] && r.condition === 'none').length}</td></tr>` : '';
