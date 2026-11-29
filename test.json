@@ -35,6 +35,8 @@
       "filter_biquads": 2
     }
   },
+  // Spoken cues the panel plays (WAV files: a1 = "Part A, track one", rb3 = "please rate sample three", end ...).
+  "cues": "examples/system-d/cues",
   // The audio interface the music must play through (the panel warns when the system output is another one).
   "output_device": "Schiit Modi",
   // Where the phone form lives (the course's own deployment).

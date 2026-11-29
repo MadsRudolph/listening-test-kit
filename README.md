@@ -172,5 +172,6 @@ Tried for real on 29 Nov 2026: a throwaway deployment of the crossover demo on a
 a made-up answer submitted, `kit results` downloaded it with the hidden conditions decoded, then it was removed.
 A new answer can take up to a minute to show in the results (Cloudflare KV lists are eventually consistent).
 
-Not in this repository: music (bring your own files), listeners' answers, and the spoken cue recordings
-(`control-panel/cues/*.wav`; the panel runs without them).
+Not in this repository: music (bring your own files) and listeners' answers. The System D example includes its spoken
+cues (`examples/system-d/cues/`: `a1.wav` "Part A, track one", `rb3.wav` "please rate sample three", `end.wav` …);
+a test names its own cue folder with `"cues"`, and the panel plays the files that exist and skips the rest.

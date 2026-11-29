@@ -55,7 +55,7 @@ MPRIS_PATH = '/org/mpris/MediaPlayer2'
 PLAYER_IFACE = 'org.mpris.MediaPlayer2.Player'
 
 
-PLAN, TEST_FILE = None, None
+PLAN, TEST_FILE, CUE_DIR = None, None, None
 
 
 def _cap(t):
@@ -64,9 +64,10 @@ def _cap(t):
 
 def use_plan(path=None):
     """Load the test definition, expand it, and set everything that depends on it. Raises kit.DefinitionError."""
-    global PLAN, TEST_FILE
+    global PLAN, TEST_FILE, CUE_DIR
     TEST_FILE = Path(path or DEFAULT_TEST).resolve()
     PLAN = kit.build(kit.load(TEST_FILE), TEST_FILE.parent)
+    CUE_DIR = (TEST_FILE.parent / PLAN['cues']) if PLAN.get('cues') else None     # the spoken announcements
     DEFAULT_TRACKS[:] = [dict(label=_cap((t.get('about') or t['name']).split('·')[-1].strip()), source=t.get('file', ''),
                               start=float(t.get('start', 0)), length=float(t.get('length', 90)),
                               kind='local' if t.get('file') else 'stream', player='org.mpris.MediaPlayer2.spotify',
@@ -1127,7 +1128,7 @@ class Panel:
         self.mode = None                       # None | 'test' | 'stream' | 'library' | 'gap'
         self.finished_at = None
         self.message = ''                      # last error/info shown in the now-playing bar
-        self.track_warn = {i: '' for i in range(4)}
+        self.track_warn = {i: '' for i in range(len(store.s['tracks']))}
         self.players_cache, self.output_cache = [], {}
         self.lib = {'root': None, 'artists': [], 'scanned': 0}
         self.lib_gain_note = ''
@@ -1219,7 +1220,7 @@ class Panel:
         return self.loud.measure(p, t['source'], start, length, True, fade)
 
     def _measure_all(self):
-        for i in range(4):
+        for i in range(len(self.s['tracks'])):
             try:
                 self.track_loudness(i)
             except Exception as e:
@@ -1270,14 +1271,16 @@ class Panel:
     # ---------- test tracks (local or stream), chained ----------
     @staticmethod
     def _cue_file(cue):
-        """cues/<name>.wav for a valid cue name (a1..d2 announcements, ra1..rd2 'please rate'), else None."""
-        if not cue or not re.fullmatch(r'r?[a-d][1-4xy]|end', str(cue)):
+        """<the test's cue folder>/<name>.wav for a valid cue name, else None. Names: <part><item> announces a step
+        (a1 = Part A track 1, b3 = Part B sample 3, cx = Part C sample X), r<part><item> asks for its rating,
+        end thanks the listeners. A missing file is simply not played."""
+        if not cue or not CUE_DIR or not re.fullmatch(r'r?[a-z][a-z0-9]{1,12}|end', str(cue)):
             return None
-        p = HERE / 'cues' / f'{cue}.wav'
+        p = CUE_DIR / f'{cue}.wav'
         return p if p.exists() else None
 
     def play_tracks(self, idx_list, label=None, cue=None, after_cue=None):
-        idx_list = [int(i) for i in idx_list if 0 <= int(i) < 4]
+        idx_list = [int(i) for i in idx_list if 0 <= int(i) < len(self.s['tracks'])]
         cue_path, after_path = self._cue_file(cue), self._cue_file(after_cue)
         if not idx_list and cue_path is None:              # nothing to play (a voice-only step needs its cue)
             return

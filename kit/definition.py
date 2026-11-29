@@ -318,6 +318,12 @@ def check(d, base=None):
             c.err(f'setup item {i + 1}: needs an "id" and a "what" (one line), "how" is optional')
         if it.get('tool') not in (None, 'tones', 'level'):
             c.err(f'setup item {i + 1}: "tool" can be "tones" (check-tone buttons) or "level" (play the level track)')
+    cues = d.get('cues')
+    if cues is not None:
+        if not isinstance(cues, str) or not cues.strip():
+            c.err('"cues" must be the folder (next to the test file) with the spoken cues, e.g. "cues"')
+        elif base is not None and not (Path(base) / cues).is_dir():
+            c.err(f'"cues": the folder {cues} is not next to the test file')
     if d.get('output_device') is not None and not isinstance(d.get('output_device'), str):
         c.err('"output_device" must be the name of the audio interface, e.g. "Schiit Modi"')
     dnc = d.get('do_not_change', [])
@@ -361,6 +367,7 @@ def build(d, base=None):
         'closing_questions': [dict(id=q, key=q, **Q.CLOSING[q]) for q in d.get('closing_questions', [])],
         'questions': {}, 'parts': [], 'setup': d.get('setup', []), 'server': d.get('server', ''),
         'do_not_change': d.get('do_not_change', []), 'output_device': d.get('output_device', ''),
+        'cues': d.get('cues', ''),
     }
     for p in d['parts']:
         out = {k: p[k] for k in ('id', 'kind', 'title', 'intro') if k in p}

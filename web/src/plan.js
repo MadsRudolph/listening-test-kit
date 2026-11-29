@@ -947,5 +947,6 @@ export default {
   "Polarity"
  ],
  "output_device": "Schiit Modi",
+ "cues": "examples/system-d/cues",
  "design_label": "D_R8"
 };
