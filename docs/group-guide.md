@@ -112,7 +112,8 @@ Listeners never see settings or conditions. The phone form only ever says "Part 
 - `start` and `length` are in seconds. Excerpts of 45–90 s work well.
 - A `file` path is relative to the **library folder on the lab PC** (set in the panel's Output view), not to the
   repository: music never goes into the repository. `kit check` cannot see the lab PC's files, so check the panel's
-  Tracks view before the first session: a missing file shows in red. `make_excerpts.py` cuts and levels excerpts.
+  Tracks view before the first session: a missing file shows in red. The panel cuts, fades and levels each excerpt
+  itself, so full-length files are fine.
 
 ### `parts`: what the listeners do
 

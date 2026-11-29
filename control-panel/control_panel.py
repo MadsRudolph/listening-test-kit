@@ -39,7 +39,7 @@ LIBRARY_CANDIDATES = [str(Path.home() / 'Music' / 'Listening test'), str(Path.ho
 TONE_DIRS = [str(HERE.parent / 'check_tones')]
 TONES = {'100': 'tone_0100Hz_-12dBFS.wav', '325': 'tone_0325Hz_-12dBFS.wav', '1000': 'tone_1000Hz_-12dBFS.wav'}
 AUDIO_EXT = ('.flac', '.wav', '.mp3', '.m4a', '.ogg', '.opus', '.aiff', '.aif')
-MONO_PAN = 'pan=stereo|c0=0.5*c0+0.5*c1|c1=0.5*c0+0.5*c1'      # left = right = (L+R)/2, as make_excerpts.py
+MONO_PAN = 'pan=stereo|c0=0.5*c0+0.5*c1|c1=0.5*c0+0.5*c1'      # left = right = (L+R)/2
 
 # Default track rows, filled from the plan by use_plan() (the operator can change them in the Tracks view).
 DEFAULT_TRACKS = []
@@ -428,7 +428,7 @@ class MiniDSPControl:
 class SoloLink:
     """A solo round: one listener in the room drives this panel from the phone form.
 
-    The phone talks to listening.madsrudolph.dev (a Durable Object, /api/solo/*); this class polls it about
+    The phone talks to the test's server (a Durable Object, /api/solo/*); this class polls it about
     every 0.7 s with the admin key, reports what plays, and carries out the phone's commands: "play A1..A4"
     (the design) or "play B1..B4" (Out 1 from the round's random order, which the server drew and only this
     process knows), and "stop". Before every play it sets BOTH MiniDSP gains and then waits until a fixed

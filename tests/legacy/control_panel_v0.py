@@ -26,13 +26,13 @@ HTML_FILE = HERE / 'panel.html'
 # Where the vinyl rips may be, in order of preference (the first that exists wins; a folder set in the
 # page overrides this). The USB stick is local, so it is tried before the network share.
 LIBRARY_CANDIDATES = [
-    '/run/media/mads/USB DISK/34870_G10_ListeningTest_2026-11-18/5_Vinyl',
+    '/media/usb/listening-test',
     str(Path.home() / 'Music/Vinyl'),
-    '/mnt/homeserver/media/music/Vinyl',
+    '/srv/music',
 ]
 # The three check tones for the electrical check (operator sheet): repo copy first, then the USB stick.
 TONE_DIRS = [str(HERE.parent / 'check_tones'),
-             '/run/media/mads/USB DISK/34870_G10_ListeningTest_2026-11-18/3_Check_tones']
+             '/media/usb/listening-test']
 TONES = {'100': 'tone_0100Hz_-12dBFS.wav', '325': 'tone_0325Hz_-12dBFS.wav', '1000': 'tone_1000Hz_-12dBFS.wav'}
 AUDIO_EXT = ('.flac', '.wav', '.mp3', '.m4a', '.ogg', '.opus', '.aiff', '.aif')
 MONO_PAN = 'pan=stereo|c0=0.5*c0+0.5*c1|c1=0.5*c0+0.5*c1'      # left = right = (L+R)/2, as make_excerpts.py
@@ -356,14 +356,14 @@ class MiniDSPControl:
 class SoloLink:
     """A solo round: one listener in the room drives this panel from the phone form.
 
-    The phone talks to listening.madsrudolph.dev (a Durable Object, /api/solo/*); this class polls it about
+    The phone talks to the-listening-server (a Durable Object, /api/solo/*); this class polls it about
     every 0.7 s with the admin key, reports what plays, and carries out the phone's commands: "play A1..A4"
     (the design) or "play B1..B4" (Out 1 from the round's random order, which the server drew and only this
     process knows), and "stop". Before every play it sets BOTH MiniDSP gains and then waits until a fixed
     time has passed, so a sample whose setting did not change starts exactly as late as one that did.
     The order is never sent to the page; the results page decodes it after the round.
     """
-    BASE = 'https://listening.madsrudolph.dev'
+    BASE = 'https://the-listening-server'
     KEY_FILE = HERE.parent / 'web' / '.admin-key'
     POLL = 0.7
     LEAD = 2.5                  # seconds from the phone's tap to the voice cue, the same for every sample

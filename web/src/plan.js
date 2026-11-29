@@ -937,7 +937,7 @@ export default {
    "how": "Three questionnaires per session plus spares, pens, the phone-form QR. A session of three listeners takes about 35 min. The guide does not know the orders; agree the \"next\" signal."
   }
  ],
- "server": "https://listening.madsrudolph.dev",
+ "server": "",
  "do_not_change": [
   "The amplifier volume",
   "More than one thing at a time",

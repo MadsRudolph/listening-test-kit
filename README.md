@@ -1,21 +1,22 @@
-# Listening-test kit
+# listening-test-kit
 
-Run a blind loudspeaker listening test with a phone in every listener's hand: hidden, balanced sample orders,
-an operator panel that says what to set and what to play, and results with the hidden conditions decoded.
-It works with any loudspeaker and any amplifier or DSP: the operator changes the settings by hand. A MiniDSP
-2x4 HD on USB can optionally take over the level changes, which also allows a listener to run a test alone.
+Run a **blind loudspeaker listening test** with a phone in every listener's hand: hidden, balanced sample orders, an
+operator panel that says what to set and what to play, a results page with the hidden conditions decoded, and an
+analysis with confidence intervals at the end. A group describes its whole test in **one file**, `test.json`; the kit
+builds everything else from it.
 
-> **Status: work in progress.** The code here runs a complete test, but it is still written for one test:
-> the System D loudspeaker of Group 10 in DTU course 34870 Electroacoustics (autumn 2026). It was used in the
-> IEC listening room on 18, 26 and 27 November 2026. Turning it into a kit that any group can configure with
-> one file is the plan in [PRODUCT_PLAN.md](PRODUCT_PLAN.md).
+It works with any loudspeaker, amplifier or DSP: the operator makes the changes by hand, guided by the panel. A MiniDSP
+2x4 HD on USB can optionally make level changes by itself, which also lets one listener run a test alone.
+
+Built for DTU course 34870 Electroacoustics, where it ran a real test in the IEC listening room in November 2026
+(see [History](#history)).
 
 ## Guides
 
 - **[Teacher guide](docs/teacher-guide.md)**: what the kit is, what a course needs (free), privacy, setting it up in 10 minutes.
-- **[Group guide](docs/group-guide.md)**: describe your test in `test.json`, every field with examples, check and rehearse it.
+- **[Group guide](docs/group-guide.md)**: describe your test in `test.json`: every field with examples, check and rehearse it.
 - **[Operator guide](docs/operator-guide.md)**: the test day, solo rounds, results and troubleshooting.
-- Print the paper backup and the operator sheet: `python3 -m kit sheets test.json -o sheets/` (HTML, print to A4).
+- **[Control panel reference](control-panel/README.md)**: options, views, the MiniDSP automation in detail.
 
 ## What it looks like
 
@@ -50,96 +51,21 @@ the tune-by-ear picks. The CSV has one row per answer with the condition filled 
 All screenshots come from a rehearsal with made-up answers and generated demo audio, not from real listeners.
 `tools/screenshots/make_screenshots.mjs` takes them again.
 
-## What it does today
-
-- **Control panel** (`control-panel/`): a small local web app on the PC outside the listening room. It plays the
-  test tracks (local files levelled to −23 LUFS, or Spotify) and walks the operator through each session step by
-  step with balanced blind orders: what to set, what to play, when to rate.
-- **Optional MiniDSP automation**: with a MiniDSP 2x4 HD on USB the panel sets the output gains (and can load a
-  crossover) by itself, using [minidsp-rs](https://github.com/mrene/minidsp-rs). Off by default.
-- **Phone form and server** (`web/`): a Cloudflare Worker. Listeners answer on their phones. The results page
-  and CSV fill in the blind conditions. With the MiniDSP automation on, a **solo round** lets one listener sit alone
-  in the room and drive the panel from the phone, and the **tune page** lets them set the levels by ear.
-- **Paper backup**: questionnaire and operator sheet (`*.tex`/`*.pdf`), check tones for a multimeter check of
-  the DSP filters, `make_excerpts.py` to cut and level the excerpts.
-
-## Try it (silent rehearsal, no hardware)
+## Quick start (a silent rehearsal, no hardware, no accounts)
 
 ```
-cd control-panel
-python3 control_panel.py --test        # opens http://127.0.0.1:8771, plays to a null output
-python3 control_panel.py --test --test-file ../examples/crossover-demo/test.json   # another test, all by hand
-python3 -m unittest discover -s tests  # 57 tests, no network or hardware
+git clone https://github.com/MadsRudolph/listening-test-kit && cd listening-test-kit
+python3 -m kit setup-pc                                   # what this PC is missing, and the command to install it
+python3 -m kit check test.json                            # the example test: a summary and OK
+python3 control-panel/control_panel.py --test             # the operator panel, silent, at http://127.0.0.1:8771
 ```
 
-Needs Python 3, `mpv`, `ffmpeg`. The full setup (the phone server, and the optional MiniDSP) is in
-[control-panel/README.md](control-panel/README.md). The test it is written for is described in
-[EXAMPLE_SYSTEM_D.md](EXAMPLE_SYSTEM_D.md).
+The panel needs Python 3, `mpv` and `ffmpeg`; nothing to `pip install`. The rehearsal is silent: walk through a session in
+the Steps view to see what the operator does. Music is not included, so the Tracks view marks the tracks as missing
+until their files are in the library folder (`~/Music`, or set it in the Output view). Another test to try:
+`--test-file examples/crossover-demo/test.json`.
 
-## Test definitions (phase 1)
-
-A test is described in **one file**: the settings a condition can change (a level, a resistor, a vent) and their
-design values, the tracks, the questions, and each part with its hidden conditions and sample orders. Every
-change is made by hand unless the optional `"automation"` section hands some settings to a device. The worked example is [examples/system-d/test.json](examples/system-d/test.json).
-
-```
-python3 -m kit check examples/system-d/test.json              # plain-language list of anything wrong, or a summary
-python3 -m kit build examples/system-d/test.json -o plan.json  # the expanded plan the kit runs from
-python3 -m unittest discover -s tests -t .                    # everything: kit, server, form, panel; the
-                                                               # server's need Node 20+, the browser tests
-                                                               # `npm install` + Chromium
-```
-
-Leave out a part's `"orders"` and the kit makes balanced ones (a Williams design, or rotations when a condition
-repeats). The tests in `tests/test_system_d.py` prove that the example file describes exactly the System D test as it
-was run. With `LISTENING_RESULTS_DIR` set to the private results, they also decode every recorded answer
-to the same hidden condition the server did. **The server reads it (phase 2).** Build the plan into the Worker, then deploy:
-
-```
-python3 -m kit build examples/system-d/test.json -o web/src/plan.js
-cd web && npx wrangler deploy
-```
-
-`tests/worker/` runs the Worker in Node with in-memory storage. Built from the System D file it must give a
-byte-identical results CSV to the frozen original server (`tests/legacy/worker_v0.js`), and accept and refuse the same
-submissions. A second, made-up test ([examples/crossover-demo](examples/crossover-demo/test.json): two seats, no
-automation, orders made by the kit) runs on the same code.
-
-**The phone form and the tune page read it too (phase 3).** The server hands the pages a public plan
-(`GET /api/plan`) with the questions and the shape of each part, but never the orders, the conditions or the
-settings behind them: listeners only ever see "Part B · Sample 2". `web/public/steps.js` turns it into the pages.
-`tests/browser/` fills in the frozen System D form and the new one with the same choices, in a group session and in
-solo rounds (with a stand-in for the panel): the stored answers are identical and every page reads the same, except
-the start page, which now works out the length from the tracks.
-
-**And the control panel (phase 4):** `python3 control_panel.py --test-file <test.json>` (default: the System D
-example). The session script (`control-panel/panel_steps.js`), the order tables, the setup checklist, the "do not
-change" list, the quick-play buttons, the solo round and the MiniDSP limits and crossover files all come from the
-test file. Changes are made by hand, with "✓ Set done", unless the test's `automation` hands them to the MiniDSP.
-`tests/worker/panel_steps.test.mjs` runs the frozen System D panel's step code next to the new one for 12 sessions
-with every switch: each step plays the same tracks with the same voice cue, sends the same gains and asks for the
-same changes; only wording improved (e.g. "bass −5.8 dB", which the old panel still called "−2 dB").
-
-## Analysis (phase 5)
-
-```
-python3 -m kit analyze examples/system-d/test.json results.csv -o analysis/          # needs matplotlib
-python3 -m kit analyze examples/system-d/test.json results.csv --date 2026-11-26     # one day only
-```
-
-From the server's `/results.csv` it writes `numbers.txt`, the figures and a one-page `report.html` (figures
-embedded): mean (sd, n) per question, track and hidden condition; how often each condition was chosen; for every
-condition the paired difference to the design per listener with a 95 % confidence interval; the repeat check when a
-condition is played twice; the comments; and, when the CSV spans several days, a comparison by day. A setting
-that changed between test days (a condition's `history`) is never pooled: System D's L was −7.8 dB until
-26 Nov and −11.6 dB after, so the report keeps the two apart and plots each at its own level.
-`tests/test_analyze.py` checks every mean (sd, n) against the original 18- and 26-Nov analysis (private data).
-
-![Analysis figure: one line per listener against the real tweeter level](docs/screenshots/analysis-example.png)
-*A figure from `kit analyze` for the crossover demo, with made-up answers: each listener's ratings against the
-real setting value, and the mean.*
-
-## Run it for your own course
+## Run it for your course
 
 **The easy way, no terminal:**
 
@@ -151,11 +77,6 @@ real setting value, and the mean.*
    random text and keep it (it opens your results page). Then it deploys and shows your address.
 3. Describe your test: edit **`test.json`** in your copy on GitHub (it starts as the System D example). Every saved
    change rebuilds and redeploys by itself; a mistake in the file stops the build and the build log says what is wrong.
-Tried for real on 29 Nov 2026: the button deployed the kit into a new private repository in under a minute (Cloudflare's
-build machine ran the kit's build step, created the answers store and the solo room); the admin key, the results, a solo
-round and a decoded made-up answer all worked; an edit of `test.json` pushed to that repository was live 44 s later.
-The trial was removed afterwards.
-
 4. On the lab PC: `git clone` your copy, `python3 -m kit setup-pc`, put the admin key in `web/.admin-key`, set
    `"server"` in `test.json` to your address, and start the panel: `python3 control-panel/control_panel.py`.
 
@@ -179,6 +100,65 @@ Tried for real on 29 Nov 2026: a throwaway deployment of the crossover demo on a
 a made-up answer submitted, `kit results` downloaded it with the hidden conditions decoded, then it was removed.
 A new answer can take up to a minute to show in the results (Cloudflare KV lists are eventually consistent).
 
-Not in this repository: music (bring your own files) and listeners' answers. The System D example includes its spoken
-cues (`examples/system-d/cues/`: `a1.wav` "Part A, track one", `rb3.wav` "please rate sample three", `end.wav` …);
-a test names its own cue folder with `"cues"`, and the panel plays the files that exist and skips the rest.
+## The commands
+
+| command | what it does |
+|---|---|
+| `python3 -m kit check test.json` | checks the test file; a summary, or every problem in plain words |
+| `python3 -m kit build test.json [-o plan.json]` | the expanded plan: every page, sample and hidden order |
+| `python3 -m kit sheets test.json -o sheets/` | the paper questionnaire and the operator sheet, printable to A4 |
+| `python3 -m kit deploy test.json --name N` | puts the phone form and server on Cloudflare (`--dry-run` to only build) |
+| `python3 -m kit results N -o results.csv` | downloads the answers |
+| `python3 -m kit analyze test.json results.csv -o analysis/` | numbers, figures and a one-page report (needs matplotlib) |
+| `python3 -m kit undeploy N` | removes a deployment, answers included |
+| `python3 -m kit setup-pc [--minidsp]` | checks the lab PC |
+
+The analysis reports, per question and hidden condition, the mean, sd and n; how often each condition was chosen; each
+listener's paired difference to the design with a 95 % confidence interval; whether listeners rated a repeated
+condition consistently; and a comparison by day. A setting that changed between test days (a condition's `history`) is
+never pooled.
+
+![Analysis figure: one line per listener against the real tweeter level](docs/screenshots/analysis-example.png)
+*From `kit analyze` for the crossover demo, with made-up answers: each listener's ratings against the real setting
+value, and the mean.*
+
+## How it fits together
+
+```
+test.json ──kit check/build──► plan ─┬─► web/        Cloudflare Worker: phone form, tune page, results, solo rounds
+                                     ├─► control-panel/  the operator's local panel (Python + one HTML page)
+                                     └─► kit analyze / kit sheets
+```
+
+- `kit/` checks and expands the test file (`definition.py`), makes balanced orders (`orders.py`), and holds the
+  question library, the analysis, the sheets and the deploy commands. Plain Python, no dependencies (the analysis uses
+  matplotlib).
+- `web/` is the server and the phone pages. The server reads the plan; the phone only ever gets a public version
+  without the orders, the conditions or the test's title.
+- `control-panel/` plays the music, runs the session script (`panel_steps.js`) and drives the optional MiniDSP.
+- `examples/` has the System D test (with its crossover files and spoken cues) and a smaller crossover demo.
+
+## Tests
+
+```
+python3 -m unittest discover -s tests -t .      # everything; the server tests need Node 20+,
+npm install                                     # the browser tests also playwright-core and Chromium
+```
+
+The kit is tested against the test it was built for. Frozen copies of the original System D server, phone form and
+panel live in `tests/legacy/`. Built from `examples/system-d/test.json`, the kit must give byte-identical results CSVs,
+the same stored answers for the same taps on the phone, and, for every session and switch, the same tracks, voice
+cues, MiniDSP gains and "Set done" prompts. With the private results of 18 and 26 Nov 2026 (`LISTENING_RESULTS_DIR`) it
+must also decode all 97 recorded hidden conditions and reproduce every number of the original analysis.
+
+## History
+
+The kit grew out of Group 10's project in 34870 Electroacoustics at DTU (autumn 2026): a 2-way loudspeaker,
+"System D". Its listening test ran in the IEC listening room on 18 and 26 November 2026 (groups of three listeners) and
+27 November 2026 (a solo round driven from the phone, with the MiniDSP set over USB). That test is
+`examples/system-d/test.json`. In the days after, the test-specific code became this kit; `docs/development-plan.md`
+records how.
+
+## Licence
+
+[MIT](LICENSE). Music is not included: bring your own files.

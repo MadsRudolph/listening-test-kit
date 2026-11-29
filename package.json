@@ -1,6 +1,7 @@
 {
   "name": "listening-test-kit",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Dev tools only: browser tests and screenshots (npm install once). The kit itself needs no npm packages.",
   "scripts": {

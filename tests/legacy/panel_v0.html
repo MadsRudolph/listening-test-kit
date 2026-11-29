@@ -420,7 +420,7 @@ li.ok .what { color: var(--muted); }
         <ul class="soloreq">
           <li><b>MiniDSP over USB works:</b> Output view → Apply test gains automatically ticked → Check connection → Set design now. <span id="soloDsp"></span></li>
           <li><b>Setup checklist done</b> (filters, electrical check, level taped). Rp 8.2 Ω, one vent open: Part C and D are not run solo.</li>
-          <li><b>The PC stays awake:</b> no suspend or screen lock, charger in. Internet on (the phone reaches the PC through listening.madsrudolph.dev). <span id="soloNet"></span></li>
+          <li><b>The PC stays awake:</b> no suspend or screen lock, charger in. Internet on (the phone reaches the PC through the-listening-server). <span id="soloNet"></span></li>
         </ul>
         <label class="switch"><input type="checkbox" id="soloPartA" checked> Include Part A (4 tracks, the design)</label>
         <div style="margin-top:14px;display:flex;gap:10px;align-items:center"><button class="btn ok" id="soloStart">Start solo round</button><span class="sub" id="soloProb"></span></div>
@@ -429,7 +429,7 @@ li.ok .what { color: var(--muted); }
       <div class="card hero" id="soloLive" style="display:none">
         <div class="grp" id="soloRound"></div>
         <div style="display:flex;align-items:baseline;gap:18px;flex-wrap:wrap"><div><div class="sub">Code for the phone</div><div class="mono" id="soloCode" style="font-size:64px;font-weight:700;letter-spacing:.12em;line-height:1.1"></div></div>
-          <div class="sub" style="max-width:420px">On the phone: <b>listening.madsrudolph.dev</b> → "Solo: my phone runs the PC" → this code. Each listening page starts its excerpt by itself.</div></div>
+          <div class="sub" style="max-width:420px">On the phone: <b>the-listening-server</b> → "Solo: my phone runs the PC" → this code. Each listening page starts its excerpt by itself.</div></div>
         <div class="setnote" id="soloLink" style="margin-top:12px"></div>
         <div class="setnote" id="soloNow"></div>
         <div id="soloHist" class="sub mono" style="margin-top:10px"></div>
@@ -1065,7 +1065,7 @@ const albMeta = al => `${al.tracks.length} track${al.tracks.length === 1 ? '' : 
 async function loadLibrary() {
   LIB = await api('/api/library');
   const box = $('albums');
-  $('libRoot').textContent = LIB.root ? (LIB.root.includes('/run/media/') ? 'USB stick' : LIB.root.includes('/mnt/homeserver') ? 'Home server' : 'Local folder') + ' · ' + LIB.root.split('/').slice(-1)[0] : '';
+  $('libRoot').textContent = LIB.root ? (LIB.root.includes('/run/media/') ? 'USB stick' : LIB.root.includes('/srv/music') ? 'Home server' : 'Local folder') + ' · ' + LIB.root.split('/').slice(-1)[0] : '';
   const flat = LIB.root ? LIB.artists.flatMap(a => a.albums.map(al => ({ a, al }))) : [];
   if (!LIB.root) box.innerHTML = '<p class="sub">No library folder found. Plug in the USB stick or set the folder under Output.</p>';
   else {

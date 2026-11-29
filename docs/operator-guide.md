@@ -72,7 +72,9 @@ python3 -m kit analyze test.json results.csv -o analysis/
 each listener with a 95 % confidence interval, and how consistent the listeners were. New answers can take up to a
 minute to appear in the results.
 
-Paper sheets: type them into the results template (`results_template.csv`) and analyse that file the same way.
+Paper sheets: type them into a CSV with the same columns as the results page's CSV (an example:
+`examples/system-d/results_template.csv`); take each sample's condition from the operator sheet, using the session's
+row. Analyse that file the same way.
 
 ## Troubleshooting
 

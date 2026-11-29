@@ -1,7 +1,7 @@
 // The Worker for the "Deploy to Cloudflare" button (and `npx wrangler deploy` from this folder). Its name is only the
 // default the button suggests: give each deployment its own (an existing Worker with the same name would be replaced).
 // Cloudflare creates the answers store (RESP) by itself; the build step turns test.json into the plan.
-// The original System D deployment keeps its own config in web/wrangler.jsonc; kit deploy writes one per deployment.
+// kit deploy writes its own config per deployment.
 {
   "name": "listening-test-kit",
   "main": "web/src/worker.js",

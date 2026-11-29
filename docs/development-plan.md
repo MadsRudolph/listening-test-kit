@@ -8,7 +8,7 @@ oral exam (9–10 Dec)** with a live demo in the IEC room, a guide and a short d
 
 **Decided (29-Nov):**
 - **A generic kit**: a group describes its test in **one file**, and the kit builds the rest from it. Our System D test ships as the worked example.
-- **The course hosts it on its own Cloudflare account** (free tier), with a setup script. It will not run on `madsrudolph.dev`.
+- **The course hosts it on its own Cloudflare account** (free tier), with a setup script. It does not depend on any one person's site.
 - **The pitch comes after the exam.**
 
 ## What exists now (works, proven in the IEC room)
@@ -88,8 +88,7 @@ before the January course starts. Phase 1 matters most, because every later phas
   they want it under a DTU/course GitHub organisation.
 - **Privacy** (a selling point for teachers): answers are anonymous (session + seat, no names), stored in the
   course's own Cloudflare KV, and deletable by the course.
-- **Music:** Spotify needs a logged-in account and cannot be levelled or made mono, so local files (cut with
-  `make_excerpts.py` to −23 LUFS) are the recommended source. Copyright: groups bring their own files and
+- **Music:** Spotify needs a logged-in account and cannot be levelled or made mono, so local files (the panel levels them to −23 LUFS) are the recommended source. Copyright: groups bring their own files and
   nothing goes in the repo.
 - **Hardware:** none is required. The MiniDSP 2x4 HD automation is optional and off by default; other devices could be
   added as automation later if the course has them. In the pitch, show the kit by hand first, then the MiniDSP as the extra.

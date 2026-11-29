@@ -39,8 +39,8 @@
   "cues": "examples/system-d/cues",
   // The audio interface the music must play through (the panel warns when the system output is another one).
   "output_device": "Schiit Modi",
-  // Where the phone form lives (the course's own deployment).
-  "server": "https://listening.madsrudolph.dev",
+  // Where the phone form lives: your deployment's address (the deploy step shows it), e.g.
+  // "server": "https://listening-test-kit.your-account.workers.dev",
 
   "sessions": {
     "seats": [
